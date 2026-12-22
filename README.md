@@ -1,5 +1,86 @@
 # OEG SimpleScript Android Runtime
 
+## Runtime v1.6 — Scenes & Game States
+
+Create named scenes for menus, levels, pause screens, and game-over screens. A scene is a reusable section of SimpleScript that becomes the active game view when selected. Variables remain available when switching scenes, while the previous scene's graphics, buttons, tap zones, input handlers, timers, and physics bodies are cleared.
+
+```ss
+score = 0
+
+scene "menu" do
+    draw background = "#17243a"
+    draw text "MY GAME" at 200, 75
+        size = 30
+        color = "white"
+    end
+    button "START GAME" do
+        go to scene "level 1"
+    end
+end
+
+scene "level 1" do
+    draw background = "#e8f2ff"
+    draw text "LEVEL 1" at 200, 45
+        size = 26
+        color = "blue"
+    end
+    draw text "Tap the screen to score" at 200, 90
+        size = 16
+        color = "black"
+    end
+    say = score
+    on tap at 200, 170 within 80 do
+        score increase 1
+        say = score
+        when score at least 10
+            go to scene "game over"
+        end
+    end
+    button "PAUSE" do
+        go to scene "paused"
+    end
+end
+
+scene "paused" do
+    draw background = "#222222"
+    draw text "PAUSED" at 200, 100
+        size = 30
+        color = "white"
+    end
+    button "RESUME" do
+        go to scene "level 1"
+    end
+    button "MAIN MENU" do
+        go to scene "menu"
+    end
+end
+
+scene "game over" do
+    draw background = "#351b25"
+    draw text "GAME OVER" at 200, 90
+        size = 28
+        color = "white"
+    end
+    draw text "Final score:" at 200, 135
+        size = 15
+        color = "white"
+    end
+    say = score
+    button "PLAY AGAIN" do
+        score = 0
+        go to scene "level 1"
+    end
+    button "MAIN MENU" do
+        go to scene "menu"
+    end
+end
+
+go to scene "menu"
+```
+
+Use `scene "name" do ... end` to define a scene, then `go to scene "name"` to switch to it. Scene names are case-insensitive. Variables persist between scenes, so scores and player progress can carry from one level to another. Each scene starts with a clean visual and input setup. Scene changes made by buttons, taps, keys, or timers refresh the active game UI.
+
+
 ## Runtime v1.5 — Physics & Collision
 
 Create physics bodies with gravity, velocity, bounce, and solid-body collisions. Bodies move during the game update loop and are kept inside the 400 × 300 canvas.
