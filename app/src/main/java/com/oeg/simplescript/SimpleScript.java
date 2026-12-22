@@ -5,14 +5,15 @@ import java.util.regex.*;
 
 public class SimpleScript {
  public static class ButtonDef { public final String label; final List<String> body; ButtonDef(String l,List<String>b){label=l;body=b;} }
+ public static class TapDef { final float x,y,radius; final List<String> body; TapDef(float a,float b,float r,List<String> c){x=a;y=b;radius=r;body=c;} }
  public static class Graphic {
   public final String type,color;
   public final float x,y,x2,y2,width,height,radius,lineWidth;
   Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw){type=t;color=c;x=a;y=b;x2=d;y2=e;width=w;height=h;radius=r;lineWidth=lw;}
  }
  public static class Result {
-  public final boolean ok; public final String text; public final List<ButtonDef> buttons; public final List<Graphic> graphics; public final String background;
-  Result(boolean a,String b,List<ButtonDef> c,List<Graphic> g,String bg){ok=a;text=b;buttons=c;graphics=g;background=bg;}
+  public final boolean ok; public final String text; public final List<ButtonDef> buttons; public final List<Graphic> graphics; public final List<TapDef> taps; public final String background;
+  Result(boolean a,String b,List<ButtonDef> c,List<Graphic> g,List<TapDef> t,String bg){ok=a;text=b;buttons=c;graphics=g;taps=t;background=bg;}
  }
  static class Problem extends RuntimeException { int line; Problem(int l,String m){super(m);line=l;} }
  private Map<String,Object> vars=new HashMap<>();
@@ -20,12 +21,13 @@ public class SimpleScript {
  private String[] lines;
  private final List<ButtonDef> buttons=new ArrayList<>();
  private final List<Graphic> graphics=new ArrayList<>();
+ private final List<TapDef> taps=new ArrayList<>();
  private String background="#ffffff";
 
  public Result run(String src) {
-  vars.clear();out.setLength(0);buttons.clear();graphics.clear();background="#ffffff";lines=src.replace("\r","").split("\n",-1);
+  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();background="#ffffff";lines=src.replace("\r","").split("\n",-1);
   try { block(0,lines.length,0); return result(true); }
-  catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
+  catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
  }
  public Result press(int index) {
@@ -34,7 +36,8 @@ public class SimpleScript {
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
  }
- private Result result(boolean ok){String s=out.length()==0?"(No output)":out.toString().trim();return new Result(ok,s,new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
+ public Result tap(float x,float y) { out.setLength(0); try { for(TapDef t:new ArrayList<>(taps)){float dx=x-t.x,dy=y-t.y;if(dx*dx+dy*dy<=t.radius*t.radius)execute(t.body,0);} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
+ private Result result(boolean ok){String s=out.length()==0?"(No output)":out.toString().trim();return new Result(ok,s,new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  private void err(int l,String m){throw new Problem(l,m);}
  private Object val(String raw,int l){
   String s=raw.trim();
@@ -128,6 +131,8 @@ public class SimpleScript {
    String s=code.get(i).trim();int l=offset+i+1;i++;
    if(s.isEmpty()||s.startsWith("#"))continue;
    if(s.equalsIgnoreCase("end"))err(l,"END without an opening block.");
+   Matcher tap=Pattern.compile("(?i)^on\\\\s+tap\\\\s+at\\\\s+(.+?)\\\\s+within\\\\s+(.+?)\\\\s+do$").matcher(s);
+   if(tap.matches()){String[] point=pair(tap.group(1),l);float tx=number(point[0],l),ty=number(point[1],l),tr=number(tap.group(2),l);if(tr<=0)err(l,"Tap area radius must be greater than zero.");int end=findEndLocal(code,i,l);taps.add(new TapDef(tx,ty,tr,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
    if(bg.matches()){background=colorValue(bg.group(1),l);continue;}
    Matcher line=Pattern.compile("(?i)^draw\\s+line\\s+from\\s+(.+)$").matcher(s);
@@ -150,7 +155,7 @@ public class SimpleScript {
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
-   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+)$"))nested++;
+   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+)$"))nested++;
    else if(s.equalsIgnoreCase("end")){if(nested==0)return j;nested--;}
   }
   err(line,"Missing END for this block.");return -1;
