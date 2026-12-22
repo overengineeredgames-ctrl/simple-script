@@ -36,6 +36,8 @@ public class SimpleScript {
  private final Map<String,PhysicsBody> physicsBodies=new LinkedHashMap<>();
  private long lastPhysicsTick=0;
  private final Map<String,List<String>> functions=new HashMap<>();
+ private final Map<String,List<String>> scenes=new LinkedHashMap<>();
+ private String currentScene="";
  private final List<TimerDef> timers=new ArrayList<>();
  private final List<String> soundEvents=new ArrayList<>();
  private Map<String,String> images=new HashMap<>();
@@ -46,13 +48,14 @@ public class SimpleScript {
  private String background="#ffffff";
 
  public Result run(String src) {
-  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();keyHandlers.clear();swipeHandlers.clear();physicsBodies.clear();lastPhysicsTick=0;functions.clear();timers.clear();soundEvents.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
+  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();keyHandlers.clear();swipeHandlers.clear();physicsBodies.clear();lastPhysicsTick=0;functions.clear();scenes.clear();currentScene="";timers.clear();soundEvents.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
   try { block(0,lines.length,0); return result(true); }
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  }
  public void setImages(Map<String,String> source){images=new HashMap<>();for(Map.Entry<String,String> e:source.entrySet())images.put(e.getKey().toLowerCase(Locale.ROOT),e.getValue());}
  public boolean hasTimers(){return !timers.isEmpty()||!physicsBodies.isEmpty();}
+ public String currentSceneName(){return currentScene;}
  public List<String> drainSoundEvents(){List<String> copy=new ArrayList<>(soundEvents);soundEvents.clear();return copy;}
  public Result tick(long now) { try { stepPhysics(now); for(TimerDef t:new ArrayList<>(timers)){if(t.lastRun==0||now-t.lastRun>=t.intervalMs){t.lastRun=now;execute(t.body,0);}} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
  private void stepPhysics(long now){
@@ -213,6 +216,10 @@ public class SimpleScript {
    if(fn.matches()){int end=findEndLocal(code,i,l);functions.put(fn.group(1).toLowerCase(Locale.ROOT),new ArrayList<>(code.subList(i,end)));i=end+1;continue;}
    Matcher call=Pattern.compile("(?i)^call\\s+([a-zA-Z_][\\w]*)$").matcher(s);
    if(call.matches()){String name=call.group(1).toLowerCase(Locale.ROOT);List<String> body=functions.get(name);if(body==null)err(l,"Function '"+name+"' has not been created.");execute(body,offset+i,depth+1);continue;}
+   Matcher scene=Pattern.compile("(?i)^scene\\s+['\"]([^'\"]+)['\"]\\s+do$").matcher(s);
+   if(scene.matches()){String name=scene.group(1).trim().toLowerCase(Locale.ROOT);if(name.isEmpty())err(l,"Scene name cannot be empty.");int end=findEndLocal(code,i,l);scenes.put(name,new ArrayList<>(code.subList(i,end)));i=end+1;continue;}
+   Matcher goScene=Pattern.compile("(?i)^go\\s+to\\s+scene\\s+['\"]([^'\"]+)['\"]$").matcher(s);
+   if(goScene.matches()){switchScene(goScene.group(1),l,depth);continue;}
    Matcher timer=Pattern.compile("(?i)^every\\s+(\\d+(?:\\.\\d+)?)\\s+seconds?\\s+do$").matcher(s);
    if(timer.matches()){double seconds=Double.parseDouble(timer.group(1));if(seconds<=0||seconds>86400)err(l,"Timer interval must be above 0 and no more than 86,400 seconds.");int end=findEndLocal(code,i,l);timers.add(new TimerDef(Math.max(1,(long)(seconds*1000)),new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher tap=Pattern.compile("(?i)^on\\s+tap\\s+at\\s+(.+?)\\s+within\\s+(.+?)\\s+do$").matcher(s);
@@ -256,11 +263,12 @@ public class SimpleScript {
    err(l,"Instruction not recognised.");
   }
  }
- private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|create\\s+physics\\s+body\\s+.+\\s+at\\s+.+|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|on\\s+key\\s+.+\\s+do|on\\s+swipe\\s+(left|right|up|down)\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
+ private void switchScene(String rawName,int line,int depth){String name=rawName.trim().toLowerCase(Locale.ROOT);List<String> body=scenes.get(name);if(body==null)err(line,"Scene '"+rawName+"' has not been created.");buttons.clear();graphics.clear();taps.clear();keyHandlers.clear();swipeHandlers.clear();physicsBodies.clear();timers.clear();background="#ffffff";lastPhysicsTick=0;currentScene=name;execute(body,0,depth+1);}
+ private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|scene\\s+['\"].+['\"]\\s+do|create\\s+physics\\s+body\\s+.+\\s+at\\s+.+|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|on\\s+key\\s+.+\\s+do|on\\s+swipe\\s+(left|right|up|down)\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
-   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|create\\s+physics\\s+body\\s+.+\\s+at\\s+.+|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;
+   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|scene\\s+['\"].+['\"]\\s+do|create\\s+physics\\s+body\\s+.+\\s+at\\s+.+|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;
    else if(s.equalsIgnoreCase("end")){if(nested==0)return j;nested--;}
   }
   err(line,"Missing END for this block.");return -1;
