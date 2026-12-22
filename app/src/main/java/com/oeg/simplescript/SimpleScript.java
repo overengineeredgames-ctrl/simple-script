@@ -131,7 +131,7 @@ public class SimpleScript {
    String s=code.get(i).trim();int l=offset+i+1;i++;
    if(s.isEmpty()||s.startsWith("#"))continue;
    if(s.equalsIgnoreCase("end"))err(l,"END without an opening block.");
-   Matcher tap=Pattern.compile("(?i)^on\\\\s+tap\\\\s+at\\\\s+(.+?)\\\\s+within\\\\s+(.+?)\\\\s+do$").matcher(s);
+   Matcher tap=Pattern.compile("(?i)^on\\s+tap\\s+at\\s+(.+?)\\s+within\\s+(.+?)\\s+do$").matcher(s);
    if(tap.matches()){String[] point=pair(tap.group(1),l);float tx=number(point[0],l),ty=number(point[1],l),tr=number(tap.group(2),l);if(tr<=0)err(l,"Tap area radius must be greater than zero.");int end=findEndLocal(code,i,l);taps.add(new TapDef(tx,ty,tr,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
    if(bg.matches()){background=colorValue(bg.group(1),l);continue;}
