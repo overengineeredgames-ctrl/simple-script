@@ -268,7 +268,7 @@ public class SimpleScript {
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
-   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|scene\\s+['\"].+['\"]\\s+do|create\\s+physics\\s+body\\s+.+\\s+at\\s+.+|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;
+   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|scene\\s+['\"].+['\"]\\s+do|create\\s+physics\\s+body\\s+.+\\s+at\\s+.+|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|on\\s+key\\s+.+\\s+do|on\\s+swipe\\s+(left|right|up|down)\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+animated\\s+image\\s+.+\\s+at\\s+.+|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;
    else if(s.equalsIgnoreCase("end")){if(nested==0)return j;nested--;}
   }
   err(line,"Missing END for this block.");return -1;
