@@ -1,5 +1,23 @@
 # OEG SimpleScript Android Runtime
 
+## Runtime v1.2 — Imported Images
+
+The Android editor now includes an **IMPORT IMAGE** action. Choose an image from Android's document picker; the runtime keeps read access to the selected image and registers it by its filename (without the extension). Imported images can be drawn on the 400 × 300 game canvas.
+
+### Draw an imported image
+
+```ss
+draw background = "white"
+draw image "player" at 200, 150
+    width = 96
+    height = 96
+end
+```
+
+Replace `player` with the imported image's name. The x/y coordinates are the image center. Width and height are measured in game-canvas units. Supported images are those Android can decode, such as PNG and JPEG.
+
+Import images before running the program. Imported image references remain available in the runtime during the app session; keep the original selected files accessible to Android.
+
 ## Runtime v1.1 — Text & Sound
 
 The runtime now supports centered text drawing on the 400 × 300 game canvas and six built-in sound effects.
