@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
   ScrollView page=new ScrollView(this);page.setFillViewport(true);
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(24),dp(18),dp(20));root.setBackgroundColor(0xff0b1020);
   TextView title=new TextView(this);title.setText("SimpleScript Runtime");title.setTextSize(24);title.setTextColor(0xffedf3ff);title.setTypeface(null,1);root.addView(title);
-  TextView sub=new TextView(this);sub.setText("OEG · Android Runtime v0.6 · Interactive Graphics");sub.setTextColor(0xff91a4c3);root.addView(sub);
+  TextView sub=new TextView(this);sub.setText("OEG · Android Runtime v0.7 · Console & Functions");sub.setTextColor(0xff91a4c3);root.addView(sub);
   file=new TextView(this);file.setText("New program · my-program.ss");file.setTextColor(0xff91a4c3);file.setPadding(0,dp(10),0,dp(8));root.addView(file);
   LinearLayout fileActions=new LinearLayout(this);Button open=new Button(this);open.setText("OPEN FILE");fileActions.addView(open,new LinearLayout.LayoutParams(0,-2,1));Button export=new Button(this);export.setText("EXPORT .SS");fileActions.addView(export,new LinearLayout.LayoutParams(0,-2,1));root.addView(fileActions);
   open.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,OPEN_FILE);});
