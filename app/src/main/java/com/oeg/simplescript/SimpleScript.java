@@ -10,6 +10,10 @@ public class SimpleScript {
  public static class TapDef { final float x,y,radius; final List<String> body; TapDef(float a,float b,float r,List<String> c){x=a;y=b;radius=r;body=c;} }
  public static class TimerDef { final long intervalMs; final List<String> body; long lastRun; TimerDef(long ms,List<String> b){intervalMs=ms;body=b;} }
  public static class InputDef { final String name; final List<String> body; InputDef(String n,List<String>b){name=n;body=b;} }
+ public static class PhysicsBody {
+  final String name,color; float x,y,vx,vy,width,height,gravity,bounce; boolean solid;
+  PhysicsBody(String n,float px,float py,float w,float h,String c,float g,float b,boolean so){name=n;x=px;y=py;width=w;height=h;color=c;gravity=g;bounce=b;solid=so;}
+ }
  public static class Graphic {
   public final String type,color;
   public final float x,y,x2,y2,width,height,radius,lineWidth; public final String text; public final int frames; public final float fps;
@@ -29,6 +33,8 @@ public class SimpleScript {
  private final List<Graphic> graphics=new ArrayList<>();
  private final List<TapDef> taps=new ArrayList<>();
  private final List<InputDef> keyHandlers=new ArrayList<>(),swipeHandlers=new ArrayList<>();
+ private final Map<String,PhysicsBody> physicsBodies=new LinkedHashMap<>();
+ private long lastPhysicsTick=0;
  private final Map<String,List<String>> functions=new HashMap<>();
  private final List<TimerDef> timers=new ArrayList<>();
  private final List<String> soundEvents=new ArrayList<>();
@@ -40,7 +46,7 @@ public class SimpleScript {
  private String background="#ffffff";
 
  public Result run(String src) {
-  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();keyHandlers.clear();swipeHandlers.clear();functions.clear();timers.clear();soundEvents.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
+  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();keyHandlers.clear();swipeHandlers.clear();physicsBodies.clear();lastPhysicsTick=0;functions.clear();timers.clear();soundEvents.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
   try { block(0,lines.length,0); return result(true); }
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
@@ -48,7 +54,31 @@ public class SimpleScript {
  public void setImages(Map<String,String> source){images=new HashMap<>();for(Map.Entry<String,String> e:source.entrySet())images.put(e.getKey().toLowerCase(Locale.ROOT),e.getValue());}
  public boolean hasTimers(){return !timers.isEmpty();}
  public List<String> drainSoundEvents(){List<String> copy=new ArrayList<>(soundEvents);soundEvents.clear();return copy;}
- public Result tick(long now) { try { for(TimerDef t:new ArrayList<>(timers)){if(t.lastRun==0||now-t.lastRun>=t.intervalMs){t.lastRun=now;execute(t.body,0);}} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
+ public Result tick(long now) { try { stepPhysics(now); for(TimerDef t:new ArrayList<>(timers)){if(t.lastRun==0||now-t.lastRun>=t.intervalMs){t.lastRun=now;execute(t.body,0);}} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
+ private void stepPhysics(long now){
+  if(lastPhysicsTick==0){lastPhysicsTick=now;return;}
+  float dt=Math.min(0.05f,Math.max(0,(now-lastPhysicsTick)/1000f));lastPhysicsTick=now;
+  if(dt<=0)return;
+  List<PhysicsBody> bodies=new ArrayList<>(physicsBodies.values());
+  for(PhysicsBody b:bodies){b.vy+=b.gravity*dt*60f;b.x+=b.vx*dt*60f;b.y+=b.vy*dt*60f;
+   if(b.x-b.width/2<0){b.x=b.width/2;b.vx=Math.abs(b.vx)*b.bounce;}
+   if(b.x+b.width/2>400){b.x=400-b.width/2;b.vx=-Math.abs(b.vx)*b.bounce;}
+   if(b.y-b.height/2<0){b.y=b.height/2;b.vy=Math.abs(b.vy)*b.bounce;}
+   if(b.y+b.height/2>300){b.y=300-b.height/2;b.vy=-Math.abs(b.vy)*b.bounce;if(Math.abs(b.vy)<0.7f)b.vy=0;}
+  }
+  for(int i=0;i<bodies.size();i++)for(int j=i+1;j<bodies.size();j++){
+   PhysicsBody x=bodies.get(i),y=bodies.get(j);
+   if(!x.solid||!y.solid)continue;
+   float dx=y.x-x.x,dy=y.y-x.y,overX=(x.width+y.width)/2-Math.abs(dx),overY=(x.height+y.height)/2-Math.abs(dy);
+   if(overX>0&&overY>0){
+    if(overX<overY){float push=overX/2f*(dx<0?-1:1);x.x-=push;y.x+=push;float vx=x.vx;x.vx=y.vx*y.bounce;y.vx=vx*x.bounce;}
+    else{float push=overY/2f*(dy<0?-1:1);x.y-=push;y.y+=push;if(dy>0&&y.vy<0)y.vy=0;if(dy<0&&x.vy<0)x.vy=0;}
+   }
+  }
+  syncPhysicsGraphics();
+ }
+ private void syncPhysicsGraphics(){graphics.removeIf(g->g.type.equals("physics_body"));for(PhysicsBody b:physicsBodies.values())graphics.add(new Graphic("physics_body",b.color,b.x,b.y,0,0,b.width,b.height,0,1));}
+ private PhysicsBody body(String name,int line){PhysicsBody b=physicsBodies.get(name.toLowerCase(Locale.ROOT));if(b==null)err(line,"Physics body '"+name+"' does not exist.");return b;}
  public Result press(int index) {
   out.setLength(0);
   try { if(index<0||index>=buttons.size())throw new Problem(1,"Unknown button."); execute(buttons.get(index).body,0); return result(true); }
@@ -191,6 +221,16 @@ public class SimpleScript {
    if(key.matches()){String name=key.group(1).trim().toLowerCase(Locale.ROOT);if(!Arrays.asList("left","right","up","down","space","enter","escape","a","b","x","y").contains(name))err(l,"Supported keys: left, right, up, down, space, enter, escape, a, b, x, y.");int end=findEndLocal(code,i,l);keyHandlers.add(new InputDef(name,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher swipe=Pattern.compile("(?i)^on\\s+swipe\\s+(left|right|up|down)\\s+do$").matcher(s);
    if(swipe.matches()){int end=findEndLocal(code,i,l);swipeHandlers.add(new InputDef(swipe.group(1).toLowerCase(Locale.ROOT),new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
+   Matcher makeBody=Pattern.compile("(?i)^create\\s+physics\\s+body\\s+[\"']([a-zA-Z_][\\w]*)[\"']\\s+at\\s+(.+)$").matcher(s);
+   if(makeBody.matches()){String name=makeBody.group(1).toLowerCase(Locale.ROOT);if(physicsBodies.containsKey(name))err(l,"A physics body with that name already exists.");String[] xy=pair(makeBody.group(2),l);float px=number(xy[0],l),py=number(xy[1],l),w=24,h=24,gravity=0.5f,bounce=0.25f;String color="#4488ff";boolean solid=true;int end=findEndLocal(code,i,l);
+    for(int j=i;j<end;j++){String q=code.get(j).trim();Matcher prop=Pattern.compile("(?i)^(width|height|gravity|bounce)\\s*=\\s*(.+)$").matcher(q);if(prop.matches()){float v=number(prop.group(2),offset+j+1);switch(prop.group(1).toLowerCase(Locale.ROOT)){case "width":w=v;break;case "height":h=v;break;case "gravity":gravity=v;break;case "bounce":bounce=v;break;}}else if(q.matches("(?i)^color\\s*=\\s*.+$"))color=colorValue(q.substring(q.indexOf('=')+1),offset+j+1);else if(q.equalsIgnoreCase("solid = false"))solid=false;}
+    if(w<=0||h<=0||w>400||h>300)err(l,"Physics body width and height must be positive and fit the game canvas.");if(bounce<0||bounce>1)err(l,"Bounce must be between 0 and 1.");physicsBodies.put(name,new PhysicsBody(name,px,py,w,h,color,gravity,bounce,solid));syncPhysicsGraphics();i=end+1;continue;}
+   Matcher velocity=Pattern.compile("(?i)^([a-zA-Z_][\\w]*)\\s+velocity\\s*=\\s*(.+)$").matcher(s);
+   if(velocity.matches()){PhysicsBody b=body(velocity.group(1),l);String[] v=pair(velocity.group(2),l);b.vx=number(v[0],l);b.vy=number(v[1],l);continue;}
+   Matcher force=Pattern.compile("(?i)^([a-zA-Z_][\\w]*)\\s+apply\\s+force\\s+(.+)$").matcher(s);
+   if(force.matches()){PhysicsBody b=body(force.group(1),l);String[] v=pair(force.group(2),l);b.vx+=number(v[0],l);b.vy+=number(v[1],l);continue;}
+   Matcher jump=Pattern.compile("(?i)^([a-zA-Z_][\\w]*)\\s+jump(?:\\s+(.+))?$").matcher(s);
+   if(jump.matches()){PhysicsBody b=body(jump.group(1),l);float power=jump.group(2)==null?8:number(jump.group(2),l);if(power<=0||power>50)err(l,"Jump power must be above 0 and no more than 50.");if(b.y+b.height/2>=299)b.vy=-power;continue;}
    Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
    if(bg.matches()){background=colorValue(bg.group(1),l);continue;}
    Matcher animatedDraw=Pattern.compile("(?i)^draw\\s+animated\\s+image\\s+([\"'])(.*?)\\1\\s+at\\s+(.+)$").matcher(s);
@@ -216,7 +256,7 @@ public class SimpleScript {
    err(l,"Instruction not recognised.");
   }
  }
- private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|on\\s+key\\s+.+\\s+do|on\\s+swipe\\s+(left|right|up|down)\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
+ private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|create\\s+physics\\s+body\\s+.+\\s+at\\s+.+|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|on\\s+key\\s+.+\\s+do|on\\s+swipe\\s+(left|right|up|down)\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
