@@ -1,5 +1,32 @@
 # OEG SimpleScript Android Runtime
 
+## Runtime v1.4 — Advanced Game Controls
+
+Games can respond to keyboard and controller buttons, plus directional screen swipes.
+
+```ss
+score = 0
+
+on key "space" do
+    score increase 1
+    say = score
+end
+
+on key "left" do
+    say = "Moving left"
+end
+
+on key "a" do
+    say = "Controller A pressed"
+end
+
+on swipe right do
+    say = "Swiped right"
+end
+```
+
+Supported key names: `left`, `right`, `up`, `down`, `space`, `enter`, `escape`, `a`, `b`, `x`, and `y`. Arrow/WASD keys map to directions. Android gamepad D-pad and A/B/X/Y buttons are also mapped. Swipe gestures trigger directional handlers; short taps continue to trigger existing `on tap` zones.
+
 ## Runtime v1.3 — Animated Sprites
 
 Imported images can now be used as horizontal sprite sheets. Put animation frames side-by-side in one image, in playback order, with equal frame widths and a shared height.
