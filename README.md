@@ -1,5 +1,50 @@
 # OEG SimpleScript Android Runtime
 
+## Runtime v1.5 — Physics & Collision
+
+Create physics bodies with gravity, velocity, bounce, and solid-body collisions. Bodies move during the game update loop and are kept inside the 400 × 300 canvas.
+
+```ss
+draw background = "white"
+
+create physics body "player" at 80, 80
+    width = 28
+    height = 28
+    color = "blue"
+    gravity = 0.5
+    bounce = 0.2
+end
+
+create physics body "ball" at 180, 30
+    width = 20
+    height = 20
+    color = "orange"
+    gravity = 0.5
+    bounce = 0.8
+end
+
+player velocity = 2, 0
+
+on key "space" do
+    player jump 9
+end
+
+on key "left" do
+    player apply force -1, 0
+end
+
+on key "right" do
+    player apply force 1, 0
+end
+```
+
+- `gravity` controls downward acceleration (default 0.5).
+- `bounce` controls energy retained after a collision (0–1).
+- `velocity = x, y` sets movement speed.
+- `apply force x, y` changes velocity.
+- `jump` or `jump power` launches a body when it is on the floor.
+- Solid physics bodies collide with one another and the canvas edges.
+
 ## Runtime v1.4 — Advanced Game Controls
 
 Games can respond to keyboard and controller buttons, plus directional screen swipes.
