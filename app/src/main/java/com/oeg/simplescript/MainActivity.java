@@ -15,8 +15,14 @@ public class MainActivity extends Activity {
  TextView file,output;
  EditText editor;
  LinearLayout buttonArea;
+ LinearLayout gameButtons;
+ boolean gameMode=false;
  GraphicsView graphicsView;
  SimpleScript engine;
+ SimpleScript.Result lastResult;
+ List<SimpleScript.Graphic> engineResultGraphics=new ArrayList<>();
+ List<SimpleScript.ButtonDef> engineResultButtons=new ArrayList<>();
+ String engineResultBackground="#ffffff";
  String currentName="my-program.ss";
  static final int OPEN_FILE=5, EXPORT_FILE=6;
  int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
@@ -46,7 +52,11 @@ public class MainActivity extends Activity {
   page.addView(root);setContentView(page);
  }
  TextView label(String s){TextView t=new TextView(this);t.setText(s);t.setTextColor(0xff70a7ff);t.setTypeface(null,1);t.setPadding(0,dp(12),0,dp(6));return t;}
- void runProgram(){engine=new SimpleScript();SimpleScript.Result r=engine.run(editor.getText().toString());showResult(r);buildButtons(r.buttons);graphicsView.setScene(r.graphics,r.background);((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(editor.getWindowToken(),0);editor.clearFocus();}
+ void runProgram(){engine=new SimpleScript();SimpleScript.Result r=engine.run(editor.getText().toString());lastResult=r;engineResultGraphics=r.graphics;engineResultButtons=r.buttons;engineResultBackground=r.background;showResult(r);buildButtons(r.buttons);graphicsView.setScene(r.graphics,r.background);((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(editor.getWindowToken(),0);editor.clearFocus();if(r.ok)openGameMode();}
+ void openGameMode(){gameMode=true;getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);LinearLayout screen=new LinearLayout(this);screen.setOrientation(1);screen.setBackgroundColor(0xff080d18);LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(10),dp(6),dp(10),dp(6));TextView name=new TextView(this);name.setText("SimpleScript · GAME");name.setTextColor(0xffe5edff);name.setTextSize(16);name.setTypeface(null,1);bar.addView(name,new LinearLayout.LayoutParams(0,-2,1));Button back=new Button(this);back.setText("BACK TO EDITOR");bar.addView(back);back.setOnClickListener(v->returnToEditor());screen.addView(bar,new LinearLayout.LayoutParams(-1,-2));graphicsView=new GraphicsView(this);screen.addView(graphicsView,new LinearLayout.LayoutParams(-1,0,1));graphicsView.setScene(engineResultGraphics,engineResultBackground);gameButtons=new LinearLayout(this);gameButtons.setOrientation(1);gameButtons.setPadding(dp(12),dp(4),dp(12),dp(8));screen.addView(gameButtons,new LinearLayout.LayoutParams(-1,-2));buildGameButtons(engineResultButtons);setContentView(screen);}
+ void returnToEditor(){gameMode=false;getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);ui();showResult(lastResult);buildButtons(lastResult.buttons);graphicsView.setScene(lastResult.graphics,lastResult.background);}
+ void buildGameButtons(List<SimpleScript.ButtonDef> defs){gameButtons.removeAllViews();for(int x=0;x<defs.size();x++){final int index=x;Button b=new Button(this);b.setText(defs.get(x).label);gameButtons.addView(b);b.setOnClickListener(v->{if(engine!=null){SimpleScript.Result r=engine.press(index);lastResult=r;engineResultGraphics=r.graphics;engineResultBackground=r.background;showResult(r);graphicsView.setScene(r.graphics,r.background);}});}}
+
  void open(Uri uri){try(InputStream in=getContentResolver().openInputStream(uri)){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))>0)b.write(buf,0,n);editor.setText(b.toString("UTF-8"));String name=uri.getLastPathSegment();if(name==null||name.trim().isEmpty())name="opened-program.ss";currentName=name;file.setText("FILE · "+currentName);output.setText("File opened. Tap RUN PROGRAM to execute it.");buttonArea.removeAllViews();}catch(Exception e){output.setText("Could not open file: "+e.getMessage());output.setTextColor(0xffff929b);}}
  void exportProgram(){String name=currentName;if(name==null||name.trim().isEmpty())name="my-program.ss";if(!name.toLowerCase(Locale.ROOT).endsWith(".ss"))name=name+".ss";Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/plain");i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,EXPORT_FILE);}
  void writeExport(Uri uri){try(OutputStream out=getContentResolver().openOutputStream(uri,"w")){if(out==null)throw new IOException("Android could not open the selected destination.");out.write(editor.getText().toString().getBytes("UTF-8"));out.flush();Toast.makeText(this,"SimpleScript file exported.",Toast.LENGTH_SHORT).show();}catch(Exception e){output.setText("Export failed: "+e.getMessage());output.setTextColor(0xffff929b);}}
