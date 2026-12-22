@@ -77,7 +77,7 @@ public class SimpleScript {
   }
   syncPhysicsGraphics();
  }
- private void syncPhysicsGraphics(){graphics.removeIf(g->g.type.equals("physics_body"));for(PhysicsBody b:physicsBodies.values())graphics.add(new Graphic("physics_body",b.color,b.x,b.y,0,0,b.width,b.height,0,1));}
+ private void syncPhysicsGraphics(){for(Iterator<Graphic> it=graphics.iterator();it.hasNext();)if(it.next().type.equals("physics_body"))it.remove();for(PhysicsBody b:physicsBodies.values())graphics.add(new Graphic("physics_body",b.color,b.x,b.y,0,0,b.width,b.height,0,1));}
  private PhysicsBody body(String name,int line){PhysicsBody b=physicsBodies.get(name.toLowerCase(Locale.ROOT));if(b==null)err(line,"Physics body '"+name+"' does not exist.");return b;}
  public Result press(int index) {
   out.setLength(0);
@@ -260,7 +260,7 @@ public class SimpleScript {
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
-   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;
+   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|create\\s+physics\\s+body\\s+.+\\s+at\\s+.+|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;
    else if(s.equalsIgnoreCase("end")){if(nested==0)return j;nested--;}
   }
   err(line,"Missing END for this block.");return -1;
