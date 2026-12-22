@@ -29,6 +29,7 @@ public class SimpleScript {
  private final Map<String,List<String>> functions=new HashMap<>();
  private final List<TimerDef> timers=new ArrayList<>();
  private final List<String> soundEvents=new ArrayList<>();
+ private Map<String,String> images=new HashMap<>();
  private SharedPreferences saves;
  public SimpleScript(){}
  public SimpleScript(Context context){saves=context.getSharedPreferences("simplescript_games",Context.MODE_PRIVATE);}
@@ -41,6 +42,7 @@ public class SimpleScript {
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  }
+ public void setImages(Map<String,String> source){images=new HashMap<>();for(Map.Entry<String,String> e:source.entrySet())images.put(e.getKey().toLowerCase(Locale.ROOT),e.getValue());}
  public boolean hasTimers(){return !timers.isEmpty();}
  public List<String> drainSoundEvents(){List<String> copy=new ArrayList<>(soundEvents);soundEvents.clear();return copy;}
  public Result tick(long now) { try { for(TimerDef t:new ArrayList<>(timers)){if(t.lastRun==0||now-t.lastRun>=t.intervalMs){t.lastRun=now;execute(t.body,0);}} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
@@ -126,6 +128,7 @@ public class SimpleScript {
   else if(w<=0||h<=0)err(line,"Shape width and height must be greater than zero.");
   graphics.add(new Graphic(type,c,x,y,x2,y2,w,h,r,lw));
  }
+ private void addImage(String name,String coords,List<String> body,int offset,int line){String[] p=pair(coords,line);float x=number(p[0],line),y=number(p[1],line),w=80,h=80;String uri=images.get(name.toLowerCase(Locale.ROOT));if(uri==null)err(line,"Image '"+name+"' has not been imported. Use IMPORT IMAGE in the editor first.");for(int j=0;j<body.size();j++){String q=body.get(j).trim();if(q.isEmpty()||q.startsWith("#"))continue;Matcher m=Pattern.compile("(?i)^(width|height)\\s*=\\s*(.+)$").matcher(q);if(!m.matches())err(offset+j+1,"Image properties are width and height.");if(m.group(1).equalsIgnoreCase("width"))w=number(m.group(2),offset+j+1);else h=number(m.group(2),offset+j+1);}if(w<=0||h<=0)err(line,"Image width and height must be greater than zero.");graphics.add(new Graphic("image","#ffffff",x,y,0,0,w,h,0,0,name));}
  private void addText(String value,String coords,List<String> body,int offset,int line){String[] p=pair(coords,line);float x=number(p[0],line),y=number(p[1],line),size=24;String c="#222222";for(int j=0;j<body.size();j++){String q=body.get(j).trim();if(q.isEmpty()||q.startsWith("#"))continue;Matcher m=Pattern.compile("(?i)^(size|color)\\s*=\\s*(.+)$").matcher(q);if(!m.matches())err(offset+j+1,"Text properties are size and color.");if(m.group(1).equalsIgnoreCase("color"))c=colorValue(m.group(2),offset+j+1);else size=number(m.group(2),offset+j+1);}if(size<=0||size>200)err(line,"Text size must be between 1 and 200.");graphics.add(new Graphic("text",c,x,y,0,0,0,0,0,size,value));}
  private void addLine(String coords,List<String> body,int offset,int line){
   Matcher m=Pattern.compile("(?i)^(.+?)\\s+to\\s+(.+)$").matcher(coords);
@@ -173,6 +176,8 @@ public class SimpleScript {
    if(tap.matches()){String[] point=pair(tap.group(1),l);float tx=number(point[0],l),ty=number(point[1],l),tr=number(tap.group(2),l);if(tr<=0)err(l,"Tap area radius must be greater than zero.");int end=findEndLocal(code,i,l);taps.add(new TapDef(tx,ty,tr,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
    if(bg.matches()){background=colorValue(bg.group(1),l);continue;}
+   Matcher imageDraw=Pattern.compile("(?i)^draw\\s+image\\s+([\"'])(.*?)\\1\\s+at\\s+(.+)$").matcher(s);
+   if(imageDraw.matches()){int end=findEndLocal(code,i,l);addImage(imageDraw.group(2),imageDraw.group(3),code.subList(i,end),offset+i,l);i=end+1;continue;}
    Matcher textDraw=Pattern.compile("(?i)^draw\\s+text\\s+([\"'])(.*?)\\1\\s+at\\s+(.+)$").matcher(s);
    if(textDraw.matches()){int end=findEndLocal(code,i,l);addText(textDraw.group(2),textDraw.group(3),code.subList(i,end),offset+i,l);i=end+1;continue;}
    Matcher line=Pattern.compile("(?i)^draw\\s+line\\s+from\\s+(.+)$").matcher(s);
@@ -192,7 +197,7 @@ public class SimpleScript {
    err(l,"Instruction not recognised.");
   }
  }
- private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
+ private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
