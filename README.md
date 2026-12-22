@@ -2,7 +2,7 @@
 
 SimpleScript is an OEG beginner-friendly language built around readable instructions rather than JavaScript-style syntax. It is designed first for indie developers who want to build games and interactive projects without fighting complicated syntax.
 
-## Runtime v0.5 — Graphics
+## Runtime v0.6 — Interactive Graphics
 
 The Android runtime now includes:
 - A built-in multiline SimpleScript code editor.
@@ -11,6 +11,7 @@ The Android runtime now includes:
 - Center-based circle, rectangle, square, and triangle placement.
 - Line drawing using start and end coordinates.
 - Drawing commands work inside program buttons, so pressing a button can add graphics.
+- Circular canvas tap zones execute SimpleScript code when touched.
 
 ## Drawing syntax
 
@@ -36,6 +37,26 @@ end
 Shape coordinates identify the **center** of the shape. Circle uses `radius`; rectangle and triangle use `width` and `height`; square uses `width`. Lines use two endpoint coordinates.
 
 Supported color names include black, white, red, green, blue, yellow, orange, purple, pink, gray, and brown. Hex colors such as `#884422` are also supported.
+
+## Canvas tap example
+
+```ss
+cookies = 0
+
+draw background = "white"
+
+draw circle at 200, 150
+    radius = 60
+    color = "brown"
+end
+
+on tap at 200, 150 within 60 do
+    cookies increase 1
+    say = cookies
+end
+```
+
+Tap inside the circular area to run the code. The tap area's center and radius use the same 400 × 300 canvas coordinates as drawing.
 
 ## Interactive example
 
