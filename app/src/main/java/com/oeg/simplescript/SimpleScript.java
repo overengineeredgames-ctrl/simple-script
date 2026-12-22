@@ -36,7 +36,7 @@ public class SimpleScript {
   out.setLength(0);
   try { if(index<0||index>=buttons.size())throw new Problem(1,"Unknown button."); execute(buttons.get(index).body,0); return result(true); }
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
-  catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
+  catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  }
  public Result tap(float x,float y) { out.setLength(0); try { for(TapDef t:new ArrayList<>(taps)){float dx=x-t.x,dy=y-t.y;if(dx*dx+dy*dy<=t.radius*t.radius)execute(t.body,0);} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
  private void appendConsoleLine(String value){out.append(value).append('\n');trimConsole();}
