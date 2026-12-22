@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
  List<SimpleScript.ButtonDef> engineResultButtons=new ArrayList<>();
  String engineResultBackground="#ffffff";
  String currentName="my-program.ss";
+ float swipeStartX,swipeStartY;
  static final int IMPORT_IMAGE=7;
  final Map<String,String> imageUris=new HashMap<>();
  static final int OPEN_FILE=5, EXPORT_FILE=6;
@@ -43,7 +44,7 @@ public class MainActivity extends Activity {
   ScrollView page=new ScrollView(this);page.setFillViewport(true);
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(24),dp(18),dp(20));root.setBackgroundColor(0xff0b1020);
   TextView title=new TextView(this);title.setText("SimpleScript Runtime");title.setTextSize(24);title.setTextColor(0xffedf3ff);title.setTypeface(null,1);root.addView(title);
-  TextView sub=new TextView(this);sub.setText("OEG · Android Runtime v1.3 · Animated Sprites");sub.setTextColor(0xff91a4c3);root.addView(sub);
+  TextView sub=new TextView(this);sub.setText("OEG · Android Runtime v1.4 · Game Controls");sub.setTextColor(0xff91a4c3);root.addView(sub);
   file=new TextView(this);file.setText("New program · my-program.ss");file.setTextColor(0xff91a4c3);file.setPadding(0,dp(10),0,dp(8));root.addView(file);
   LinearLayout fileActions=new LinearLayout(this);Button open=new Button(this);open.setText("OPEN FILE");fileActions.addView(open,new LinearLayout.LayoutParams(0,-2,1));Button export=new Button(this);export.setText("EXPORT .SS");fileActions.addView(export,new LinearLayout.LayoutParams(0,-2,1));Button importImage=new Button(this);importImage.setText("IMPORT IMAGE");fileActions.addView(importImage,new LinearLayout.LayoutParams(0,-2,1));root.addView(fileActions);
   open.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,OPEN_FILE);});
@@ -66,6 +67,34 @@ public class MainActivity extends Activity {
  void returnToEditor(){if(gameLoop!=null)gameHandler.removeCallbacks(gameLoop);String source=editor.getText().toString();gameMode=false;getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);ui();editor.setText(source);file.setText("FILE · "+currentName);showResult(lastResult);buildButtons(lastResult.buttons);graphicsView.setScene(lastResult.graphics,lastResult.background);}
  void buildGameButtons(List<SimpleScript.ButtonDef> defs){gameButtons.removeAllViews();for(int x=0;x<defs.size();x++){final int index=x;Button b=new Button(this);b.setText(defs.get(x).label);gameButtons.addView(b);b.setOnClickListener(v->{if(engine!=null){SimpleScript.Result r=engine.press(index);playPendingSounds();lastResult=r;engineResultGraphics=r.graphics;engineResultBackground=r.background;showResult(r);if(gameOutput!=null)gameOutput.setText(r.text);graphicsView.setScene(r.graphics,r.background);}});}}
 
+ @Override public boolean dispatchKeyEvent(KeyEvent event){
+  if(gameMode&&engine!=null&&event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0){
+   String name=inputName(event.getKeyCode());
+   if(name!=null){handleInputResult(engine.key(name));return true;}
+  }
+  return super.dispatchKeyEvent(event);
+ }
+ String inputName(int code){
+  switch(code){
+   case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_A:return "left";
+   case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_D:return "right";
+   case KeyEvent.KEYCODE_DPAD_UP:case KeyEvent.KEYCODE_W:return "up";
+   case KeyEvent.KEYCODE_DPAD_DOWN:case KeyEvent.KEYCODE_S:return "down";
+   case KeyEvent.KEYCODE_SPACE:return "space";
+   case KeyEvent.KEYCODE_ENTER:case KeyEvent.KEYCODE_BUTTON_START:return "enter";
+   case KeyEvent.KEYCODE_ESCAPE:case KeyEvent.KEYCODE_BACK:return "escape";
+   case KeyEvent.KEYCODE_BUTTON_A:return "a";
+   case KeyEvent.KEYCODE_BUTTON_B:return "b";
+   case KeyEvent.KEYCODE_BUTTON_X:return "x";
+   case KeyEvent.KEYCODE_BUTTON_Y:return "y";
+   default:return null;
+  }
+ }
+ void handleInputResult(SimpleScript.Result r){
+  playPendingSounds();lastResult=r;engineResultGraphics=r.graphics;engineResultBackground=r.background;
+  if(gameOutput!=null)gameOutput.setText(r.text);
+  if(graphicsView!=null)graphicsView.setScene(r.graphics,r.background);
+ }
  void importImage(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");startActivityForResult(i,IMPORT_IMAGE);}
  void addImportedImage(Uri uri){try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}String raw=uri.getLastPathSegment();if(raw==null||raw.trim().isEmpty())raw="image"+(imageUris.size()+1);int slash=raw.lastIndexOf('/');if(slash>=0)raw=raw.substring(slash+1);int dot=raw.lastIndexOf('.');if(dot>0)raw=raw.substring(0,dot);String name=raw.replaceAll("[^A-Za-z0-9_-]","_").toLowerCase(Locale.ROOT);if(name.isEmpty())name="image"+(imageUris.size()+1);imageUris.put(name,uri.toString());if(engine!=null)engine.setImages(imageUris);Toast.makeText(this,"Imported image as: "+name,Toast.LENGTH_LONG).show();if(output!=null)output.setText("Image imported: "+name+"\nUse: draw image \""+name+"\" at 200, 150");}
  void open(Uri uri){try(InputStream in=getContentResolver().openInputStream(uri)){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))>0)b.write(buf,0,n);editor.setText(b.toString("UTF-8"));String name=uri.getLastPathSegment();if(name==null||name.trim().isEmpty())name="opened-program.ss";currentName=name;file.setText("FILE · "+currentName);output.setText("File opened. Tap RUN PROGRAM to execute it.");buttonArea.removeAllViews();}catch(Exception e){output.setText("Could not open file: "+e.getMessage());output.setTextColor(0xffff929b);}}
@@ -79,7 +108,7 @@ public class MainActivity extends Activity {
 
  class GraphicsView extends View {
   final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);List<SimpleScript.Graphic> shapes=new ArrayList<>();String bg="#ffffff";final Map<String,Bitmap> imageCache=new HashMap<>();
-  GraphicsView(Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_UP&&engine!=null){float scale=Math.min(getWidth()/400f,getHeight()/300f);float ox=(getWidth()-400*scale)/2f,oy=(getHeight()-300*scale)/2f;float x=(e.getX()-ox)/scale,y=(e.getY()-oy)/scale;if(x>=0&&x<=400&&y>=0&&y<=300){SimpleScript.Result r=engine.tap(x,y);playPendingSounds();lastResult=r;engineResultGraphics=r.graphics;engineResultBackground=r.background;showResult(r);if(gameMode&&gameOutput!=null)gameOutput.setText(r.text);setScene(r.graphics,r.background);}return true;}return true;});}
+  GraphicsView(Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){swipeStartX=e.getX();swipeStartY=e.getY();return true;}if(e.getAction()==MotionEvent.ACTION_UP&&engine!=null){float dx=e.getX()-swipeStartX,dy=e.getY()-swipeStartY;if(Math.max(Math.abs(dx),Math.abs(dy))>dp(45)){String direction=Math.abs(dx)>Math.abs(dy)?(dx<0?"left":"right"):(dy<0?"up":"down");handleInputResult(engine.swipe(direction));}else{float scale=Math.min(getWidth()/400f,getHeight()/300f);float ox=(getWidth()-400*scale)/2f,oy=(getHeight()-300*scale)/2f;float x=(e.getX()-ox)/scale,y=(e.getY()-oy)/scale;if(x>=0&&x<=400&&y>=0&&y<=300)handleInputResult(engine.tap(x,y));}return true;}return true;});}
   void setScene(List<SimpleScript.Graphic> g,String b){shapes=new ArrayList<>(g);bg=b;invalidate();}
   int color(String s){try{if(s.startsWith("#")){if(s.length()==7)return Color.parseColor(s);if(s.length()==9)return (int)Long.parseLong(s.substring(1),16);}switch(s){case "brown":return Color.rgb(150,82,35);case "black":return Color.BLACK;case "white":return Color.WHITE;case "red":return Color.RED;case "green":return Color.GREEN;case "blue":return Color.BLUE;case "yellow":return Color.YELLOW;case "orange":return 0xffff9800;case "purple":return 0xff9c27b0;case "pink":return 0xffe91e63;case "gray":case "grey":return Color.GRAY;default:return Color.parseColor(s);}}catch(Exception e){return Color.BLACK;}}
   protected void onDraw(Canvas c){super.onDraw(c);boolean animated=false;for(SimpleScript.Graphic item:shapes)if(item.type.equals("animated_image")&&item.frames>1){animated=true;break;}if(animated)postInvalidateDelayed(33);float scale=Math.min(getWidth()/400f,getHeight()/300f);float ox=(getWidth()-400*scale)/2f,oy=(getHeight()-300*scale)/2f;c.drawColor(0xff182235);c.save();c.translate(ox,oy);c.scale(scale,scale);paint.setStyle(Paint.Style.FILL);paint.setColor(color(bg));c.drawRect(0,0,400,300,paint);
