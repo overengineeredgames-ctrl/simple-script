@@ -168,7 +168,7 @@ public class SimpleScript {
    Matcher rep=Pattern.compile("(?i)^repeat\\s+(\\d+)\\s+times$").matcher(s);
    if(rep.matches()){int count=Integer.parseInt(rep.group(1));if(count>1000)err(l,"Repeat limit is 1,000.");int end=findEndLocal(code,i,l);List<String> body=code.subList(i,end);for(int n=0;n<count;n++)execute(body,offset+i,depth+1);i=end+1;continue;}
    Matcher wh=Pattern.compile("(?i)^when\\s+(.+?)\\s+(equals|not equals|greater than|less than|at least|at most)\\s+(.+)$").matcher(s);
-   if(wh.matches()){Object a=evaluate(wh.group(1),l),b=evaluate(wh.group(3),l);String op=wh.group(2).toLowerCase(Locale.ROOT);int cmp=(a instanceof Number&&b instanceof Number)?Double.compare(((Number)a).doubleValue(),((Number)b).doubleValue()):(a instanceof String&&b instanceof String)?((String)a).compareTo((String)b):Objects.equals(a,b)?0:Integer.MIN_VALUE;boolean yes=op.equals("equals")?Objects.equals(a,b):op.equals("not equals")?!Objects.equals(a,b):op.equals("greater than")?cmp>0:op.equals("less than")?cmp<0:op.equals("at least")?cmp>=0:cmp<=0;int end=findEndLocal(code,i,l);if(yes)execute(code.subList(i,end),offset+i,depth+1);i=end+1;continue;}
+   if(wh.matches()){Object a=evaluate(wh.group(1),l),b=evaluate(wh.group(3),l);String op=wh.group(2).toLowerCase(Locale.ROOT);int cmp=(a instanceof Number&&b instanceof Number)?Double.compare(((Number)a).doubleValue(),((Number)b).doubleValue()):(a instanceof String&&b instanceof String)?((String)a).compareTo((String)b):Objects.equals(a,b)?0:Integer.MIN_VALUE;boolean yes=op.equals("equals")?Objects.equals(a,b):op.equals("not equals")?!Objects.equals(a,b):op.equals("greater than")?cmp>0:op.equals("less than")?cmp<0:op.equals("at least")?cmp>=0:cmp<=0;int end=findEndLocal(code,i,l);int alt=findOtherwiseLocal(code,i,end);if(yes)execute(code.subList(i,alt<0?end:alt),offset+i,depth+1);else if(alt>=0)execute(code.subList(alt+1,end),offset+alt+1,depth+1);i=end+1;continue;}
    Matcher change=Pattern.compile("(?i)^([a-zA-Z_][\\w]*)\\s+(increase|decrease)\\s+(.+)$").matcher(s);
    if(change.matches()){String k=change.group(1).toLowerCase(Locale.ROOT);if(!vars.containsKey(k))err(l,"Variable '"+k+"' has not been created.");Object a=vars.get(k),b=evaluate(change.group(3),l);if(!(a instanceof Number)||!(b instanceof Number))err(l,"Increase/decrease require numbers.");double v=((Number)a).doubleValue()+("increase".equalsIgnoreCase(change.group(2))?1:-1)*((Number)b).doubleValue();vars.put(k,v==Math.rint(v)?(Object)(long)v:v);continue;}
    Matcher as=Pattern.compile("(?i)^([a-zA-Z_][\\w]*)\\s*=\\s*(.+)$").matcher(s);
@@ -176,6 +176,7 @@ public class SimpleScript {
    err(l,"Instruction not recognised.");
   }
  }
+ private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
