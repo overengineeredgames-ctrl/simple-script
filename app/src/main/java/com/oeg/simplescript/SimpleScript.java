@@ -6,6 +6,7 @@ import java.util.regex.*;
 public class SimpleScript {
  public static class ButtonDef { public final String label; final List<String> body; ButtonDef(String l,List<String>b){label=l;body=b;} }
  public static class TapDef { final float x,y,radius; final List<String> body; TapDef(float a,float b,float r,List<String> c){x=a;y=b;radius=r;body=c;} }
+ public static class TimerDef { final long intervalMs; final List<String> body; long lastRun; TimerDef(long ms,List<String> b){intervalMs=ms;body=b;} }
  public static class Graphic {
   public final String type,color;
   public final float x,y,x2,y2,width,height,radius,lineWidth;
@@ -23,15 +24,17 @@ public class SimpleScript {
  private final List<Graphic> graphics=new ArrayList<>();
  private final List<TapDef> taps=new ArrayList<>();
  private final Map<String,List<String>> functions=new HashMap<>();
+ private final List<TimerDef> timers=new ArrayList<>();
  private int consoleMaxLines=100;
  private String background="#ffffff";
 
  public Result run(String src) {
-  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();functions.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
+  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();functions.clear();timers.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
   try { block(0,lines.length,0); return result(true); }
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  }
+ public Result tick(long now) { try { for(TimerDef t:new ArrayList<>(timers)){if(t.lastRun==0||now-t.lastRun>=t.intervalMs){t.lastRun=now;execute(t.body,0);}} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
  public Result press(int index) {
   out.setLength(0);
   try { if(index<0||index>=buttons.size())throw new Problem(1,"Unknown button."); execute(buttons.get(index).body,0); return result(true); }
@@ -149,6 +152,8 @@ public class SimpleScript {
    if(fn.matches()){int end=findEndLocal(code,i,l);functions.put(fn.group(1).toLowerCase(Locale.ROOT),new ArrayList<>(code.subList(i,end)));i=end+1;continue;}
    Matcher call=Pattern.compile("(?i)^call\\s+([a-zA-Z_][\\w]*)$").matcher(s);
    if(call.matches()){String name=call.group(1).toLowerCase(Locale.ROOT);List<String> body=functions.get(name);if(body==null)err(l,"Function '"+name+"' has not been created.");execute(body,offset+i,depth+1);continue;}
+   Matcher timer=Pattern.compile("(?i)^every\\s+(\\d+(?:\\.\\d+)?)\\s+seconds?\\s+do$").matcher(s);
+   if(timer.matches()){double seconds=Double.parseDouble(timer.group(1));if(seconds<=0||seconds>86400)err(l,"Timer interval must be above 0 and no more than 86,400 seconds.");int end=findEndLocal(code,i,l);timers.add(new TimerDef(Math.max(1,(long)(seconds*1000)),new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher tap=Pattern.compile("(?i)^on\\s+tap\\s+at\\s+(.+?)\\s+within\\s+(.+?)\\s+do$").matcher(s);
    if(tap.matches()){String[] point=pair(tap.group(1),l);float tx=number(point[0],l),ty=number(point[1],l),tr=number(tap.group(2),l);if(tr<=0)err(l,"Tap area radius must be greater than zero.");int end=findEndLocal(code,i,l);taps.add(new TapDef(tx,ty,tr,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
@@ -173,7 +178,7 @@ public class SimpleScript {
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
-   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+)$"))nested++;
+   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+)$"))nested++;
    else if(s.equalsIgnoreCase("end")){if(nested==0)return j;nested--;}
   }
   err(line,"Missing END for this block.");return -1;
