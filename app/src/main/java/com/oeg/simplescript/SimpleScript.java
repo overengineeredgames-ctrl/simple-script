@@ -2,6 +2,8 @@ package com.oeg.simplescript;
 
 import java.util.*;
 import java.util.regex.*;
+import android.content.Context;
+import android.content.SharedPreferences;
 
 public class SimpleScript {
  public static class ButtonDef { public final String label; final List<String> body; ButtonDef(String l,List<String>b){label=l;body=b;} }
@@ -25,6 +27,9 @@ public class SimpleScript {
  private final List<TapDef> taps=new ArrayList<>();
  private final Map<String,List<String>> functions=new HashMap<>();
  private final List<TimerDef> timers=new ArrayList<>();
+ private SharedPreferences saves;
+ public SimpleScript(){}
+ public SimpleScript(Context context){saves=context.getSharedPreferences("simplescript_games",Context.MODE_PRIVATE);}
  private int consoleMaxLines=100;
  private String background="#ffffff";
 
@@ -142,6 +147,8 @@ public class SimpleScript {
    if(s.isEmpty()||s.startsWith("#"))continue;
    if(s.equalsIgnoreCase("end"))err(l,"END without an opening block.");
    if(s.equalsIgnoreCase("clear console")){out.setLength(0);continue;}
+   if(s.equalsIgnoreCase("save game")){if(saves==null)err(l,"Save storage is unavailable.");SharedPreferences.Editor se=saves.edit();se.clear();for(Map.Entry<String,Object> entry:vars.entrySet()){Object value=entry.getValue();String type=value instanceof Number?"N":value instanceof Boolean?"B":"S";se.putString(entry.getKey(),type+":"+String.valueOf(value));}se.apply();appendConsoleLine("Game saved.");continue;}
+   if(s.equalsIgnoreCase("load game")){if(saves==null)err(l,"Save storage is unavailable.");Map<String,?> saved=saves.getAll();for(Map.Entry<String,?> entry:saved.entrySet()){if(!(entry.getValue() instanceof String))continue;String raw=(String)entry.getValue();int colon=raw.indexOf(":");if(colon!=1)continue;String value=raw.substring(2);try{if(raw.startsWith("N:"))vars.put(entry.getKey(),value.contains(".")?Double.parseDouble(value):Long.parseLong(value));else if(raw.startsWith("B:"))vars.put(entry.getKey(),Boolean.parseBoolean(value));else vars.put(entry.getKey(),value);}catch(Exception ignored){}}appendConsoleLine("Game loaded.");continue;}
    if(s.equalsIgnoreCase("clear canvas")){graphics.clear();taps.clear();background="#ffffff";continue;}
    Matcher maxLine=Pattern.compile("(?i)^set\\s+console\\s+max\\s+line\\s+(\\d+)$").matcher(s);
    if(maxLine.matches()){int n=Integer.parseInt(maxLine.group(1));if(n<1||n>10000)err(l,"Console maximum must be between 1 and 10,000.");consoleMaxLines=n;trimConsole();continue;}
