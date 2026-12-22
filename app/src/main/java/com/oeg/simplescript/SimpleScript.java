@@ -11,9 +11,10 @@ public class SimpleScript {
  public static class TimerDef { final long intervalMs; final List<String> body; long lastRun; TimerDef(long ms,List<String> b){intervalMs=ms;body=b;} }
  public static class Graphic {
   public final String type,color;
-  public final float x,y,x2,y2,width,height,radius,lineWidth; public final String text;
-  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw){this(t,c,a,b,d,e,w,h,r,lw,"");}
-  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw,String value){type=t;color=c;x=a;y=b;x2=d;y2=e;width=w;height=h;radius=r;lineWidth=lw;text=value;}
+  public final float x,y,x2,y2,width,height,radius,lineWidth; public final String text; public final int frames; public final float fps;
+  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw){this(t,c,a,b,d,e,w,h,r,lw,"",1,0);}
+  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw,String value){this(t,c,a,b,d,e,w,h,r,lw,value,1,0);}
+  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw,String value,int frameCount,float frameRate){type=t;color=c;x=a;y=b;x2=d;y2=e;width=w;height=h;radius=r;lineWidth=lw;text=value;frames=frameCount;fps=frameRate;}
  }
  public static class Result {
   public final boolean ok; public final String text; public final List<ButtonDef> buttons; public final List<Graphic> graphics; public final List<TapDef> taps; public final String background;
@@ -129,6 +130,13 @@ public class SimpleScript {
   graphics.add(new Graphic(type,c,x,y,x2,y2,w,h,r,lw));
  }
  private void addImage(String name,String coords,List<String> body,int offset,int line){String[] p=pair(coords,line);float x=number(p[0],line),y=number(p[1],line),w=80,h=80;String uri=images.get(name.toLowerCase(Locale.ROOT));if(uri==null)err(line,"Image '"+name+"' has not been imported. Use IMPORT IMAGE in the editor first.");for(int j=0;j<body.size();j++){String q=body.get(j).trim();if(q.isEmpty()||q.startsWith("#"))continue;Matcher m=Pattern.compile("(?i)^(width|height)\\s*=\\s*(.+)$").matcher(q);if(!m.matches())err(offset+j+1,"Image properties are width and height.");if(m.group(1).equalsIgnoreCase("width"))w=number(m.group(2),offset+j+1);else h=number(m.group(2),offset+j+1);}if(w<=0||h<=0)err(line,"Image width and height must be greater than zero.");graphics.add(new Graphic("image","#ffffff",x,y,0,0,w,h,0,0,name));}
+ private void addAnimatedImage(String name,String coords,List<String> body,int offset,int line){
+  String[] p=pair(coords,line);float x=number(p[0],line),y=number(p[1],line),w=80,h=80,fps=8;int frames=1;
+  if(!images.containsKey(name.toLowerCase(Locale.ROOT)))err(line,"Image '"+name+"' has not been imported. Import its horizontal sprite sheet first.");
+  for(int j=0;j<body.size();j++){String q=body.get(j).trim();if(q.isEmpty()||q.startsWith("#"))continue;Matcher prop=Pattern.compile("(?i)^(width|height|frames|fps)\\s*=\\s*(.+)$").matcher(q);if(!prop.matches())err(offset+j+1,"Animated image properties are width, height, frames, and fps.");String key=prop.group(1).toLowerCase(Locale.ROOT);if(key.equals("width"))w=number(prop.group(2),offset+j+1);else if(key.equals("height"))h=number(prop.group(2),offset+j+1);else if(key.equals("frames")){float n=number(prop.group(2),offset+j+1);if(n!=Math.floor(n))err(offset+j+1,"Frames must be a whole number.");frames=(int)n;}else fps=number(prop.group(2),offset+j+1);}
+  if(w<=0||h<=0||frames<1||frames>120||fps<=0||fps>60)err(line,"Use positive width/height, 1–120 frames, and fps above 0 up to 60.");
+  graphics.add(new Graphic("animated_image","#ffffff",x,y,0,0,w,h,0,0,name,frames,fps));
+ }
  private void addText(String value,String coords,List<String> body,int offset,int line){String[] p=pair(coords,line);float x=number(p[0],line),y=number(p[1],line),size=24;String c="#222222";for(int j=0;j<body.size();j++){String q=body.get(j).trim();if(q.isEmpty()||q.startsWith("#"))continue;Matcher m=Pattern.compile("(?i)^(size|color)\\s*=\\s*(.+)$").matcher(q);if(!m.matches())err(offset+j+1,"Text properties are size and color.");if(m.group(1).equalsIgnoreCase("color"))c=colorValue(m.group(2),offset+j+1);else size=number(m.group(2),offset+j+1);}if(size<=0||size>200)err(line,"Text size must be between 1 and 200.");graphics.add(new Graphic("text",c,x,y,0,0,0,0,0,size,value));}
  private void addLine(String coords,List<String> body,int offset,int line){
   Matcher m=Pattern.compile("(?i)^(.+?)\\s+to\\s+(.+)$").matcher(coords);
@@ -176,6 +184,8 @@ public class SimpleScript {
    if(tap.matches()){String[] point=pair(tap.group(1),l);float tx=number(point[0],l),ty=number(point[1],l),tr=number(tap.group(2),l);if(tr<=0)err(l,"Tap area radius must be greater than zero.");int end=findEndLocal(code,i,l);taps.add(new TapDef(tx,ty,tr,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
    if(bg.matches()){background=colorValue(bg.group(1),l);continue;}
+   Matcher animatedDraw=Pattern.compile("(?i)^draw\\s+animated\\s+image\\s+([\"'])(.*?)\\1\\s+at\\s+(.+)$").matcher(s);
+   if(animatedDraw.matches()){int end=findEndLocal(code,i,l);addAnimatedImage(animatedDraw.group(2),animatedDraw.group(3),code.subList(i,end),offset+i,l);i=end+1;continue;}
    Matcher imageDraw=Pattern.compile("(?i)^draw\\s+image\\s+([\"'])(.*?)\\1\\s+at\\s+(.+)$").matcher(s);
    if(imageDraw.matches()){int end=findEndLocal(code,i,l);addImage(imageDraw.group(2),imageDraw.group(3),code.subList(i,end),offset+i,l);i=end+1;continue;}
    Matcher textDraw=Pattern.compile("(?i)^draw\\s+text\\s+([\"'])(.*?)\\1\\s+at\\s+(.+)$").matcher(s);
