@@ -2,7 +2,7 @@
 
 SimpleScript is an OEG beginner-friendly language built around readable instructions rather than JavaScript-style syntax. It is designed first for indie developers who want to build games and interactive projects without fighting complicated syntax.
 
-## Runtime v0.8 — Game Preview Mode
+## Runtime v0.9 — Live Game HUD
 
 The Android runtime now includes:
 - A built-in multiline SimpleScript code editor.
@@ -15,6 +15,7 @@ The Android runtime now includes:
 - Console output can be limited, cleared, deleted, and replaced by line number.
 - Named functions can be defined and called with simple commands.
 - Run a program in a dedicated full-screen game view inside the same app, then return to the editor without losing source code.
+- A live in-game output panel that refreshes after every canvas tap or program-button press, so scores, prices, and purchase feedback stay visible while playing.
 
 ## Drawing syntax
 
@@ -125,3 +126,77 @@ Functions are defined with `create function name`, contain instructions until `e
 ## Build and install
 
 GitHub Actions builds the Android APK on pushes to `main`. Download the artifact from the latest successful **Build Android Runtime APK** run. If Android reports a signature conflict from an older debug build, uninstall the old app before installing this one.
+
+
+## Cookie Clicker-style game example
+
+This example uses the live game output panel as a simple score display. The cookie is tappable, and the three upgrade buttons check the current balance before applying their bonuses.
+
+```ss
+cookies = 0
+clickPower = 1
+
+draw background = "white"
+draw circle at 200, 125
+    radius = 70
+    color = "brown"
+end
+
+draw circle at 175, 105
+    radius = 8
+    color = "black"
+end
+
+draw circle at 220, 105
+    radius = 8
+    color = "black"
+end
+
+say = cookies
+
+on tap at 200, 125 within 70 do
+    cookies increase clickPower
+    say = cookies
+end
+
+button "Cursor - 15 cookies (+1)" do
+    when cookies at least 15
+        cookies decrease 15
+        clickPower increase 1
+        say = "Cursor purchased!"
+        say = cookies
+    end
+    when cookies less than 15
+        say = "Need 15 cookies."
+        say = cookies
+    end
+end
+
+button "Grandma - 50 cookies (+5)" do
+    when cookies at least 50
+        cookies decrease 50
+        clickPower increase 5
+        say = "Grandma purchased!"
+        say = cookies
+    end
+    when cookies less than 50
+        say = "Need 50 cookies."
+        say = cookies
+    end
+end
+
+button "Factory - 200 cookies (+15)" do
+    when cookies at least 200
+        cookies decrease 200
+        clickPower increase 15
+        say = "Factory purchased!"
+        say = cookies
+    end
+    when cookies less than 200
+        say = "Need 200 cookies."
+        say = cookies
+    end
+end
+```
+
+The output panel displays the latest score or purchase message. This is a starter clicker: the upgrades increase click power, and the score updates on each tap.
