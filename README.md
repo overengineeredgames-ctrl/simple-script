@@ -2,7 +2,7 @@
 
 SimpleScript is an OEG beginner-friendly language built around readable instructions rather than JavaScript-style syntax. It is designed first for indie developers who want to build games and interactive projects without fighting complicated syntax.
 
-## Runtime v0.6 — Interactive Graphics
+## Runtime v0.7 — Console & Functions
 
 The Android runtime now includes:
 - A built-in multiline SimpleScript code editor.
@@ -12,6 +12,8 @@ The Android runtime now includes:
 - Line drawing using start and end coordinates.
 - Drawing commands work inside program buttons, so pressing a button can add graphics.
 - Circular canvas tap zones execute SimpleScript code when touched.
+- Console output can be limited, cleared, deleted, and replaced by line number.
+- Named functions can be defined and called with simple commands.
 
 ## Drawing syntax
 
@@ -78,6 +80,35 @@ button "Add a cookie" do
     end
 end
 ```
+
+## Console commands
+
+```ss
+set console max line 30
+
+say = "hello"
+repeat 29 times
+    say = "hello"
+end
+
+replace console line 28 with say = "hi"
+delete console line 29
+```
+
+Console line numbers start at 1. The maximum is 30 lines in this example; older lines are trimmed when the limit is exceeded. `clear console` removes all console output. `clear canvas` removes drawn shapes and tap zones and resets the background.
+
+## Functions
+
+```ss
+create function greet
+    say = "Hello from a function!"
+end
+
+call greet
+call greet
+```
+
+Functions are defined with `create function name`, contain instructions until `end`, and run whenever `call name` is used. Function names are case-insensitive.
 
 ## Existing language rules
 
