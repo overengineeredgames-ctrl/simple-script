@@ -52,7 +52,7 @@ public class SimpleScript {
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  }
  public void setImages(Map<String,String> source){images=new HashMap<>();for(Map.Entry<String,String> e:source.entrySet())images.put(e.getKey().toLowerCase(Locale.ROOT),e.getValue());}
- public boolean hasTimers(){return !timers.isEmpty();}
+ public boolean hasTimers(){return !timers.isEmpty()||!physicsBodies.isEmpty();}
  public List<String> drainSoundEvents(){List<String> copy=new ArrayList<>(soundEvents);soundEvents.clear();return copy;}
  public Result tick(long now) { try { stepPhysics(now); for(TimerDef t:new ArrayList<>(timers)){if(t.lastRun==0||now-t.lastRun>=t.intervalMs){t.lastRun=now;execute(t.body,0);}} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
  private void stepPhysics(long now){
