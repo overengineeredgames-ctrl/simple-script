@@ -34,13 +34,41 @@ public class SimpleScript {
   String k=s.toLowerCase(Locale.ROOT);if(vars.containsKey(k))return vars.get(k);
   err(l,"Unknown value '"+s+"'. Define it first or put text in quotes.");return null;
  }
- private int findEnd(int from,int limit,int line){
-  int nested=0;
-  for(int j=from;j<limit;j++){String s=lines[j].trim();
-   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do)$"))nested++;
-   else if(s.equalsIgnoreCase("end")){if(nested==0)return j;nested--;}
+ private Object evaluate(String raw,int line){
+  String s=raw.trim();
+  if(s.startsWith("\"")||s.startsWith("'")||s.equalsIgnoreCase("true")||s.equalsIgnoreCase("false"))return val(s,line);
+  if(!s.matches("[A-Za-z0-9_+*/().\\-\\s]+"))return val(s,line);
+  if(s.matches("[A-Za-z_][A-Za-z0-9_]*")||s.matches("-?\\d+(\\.\\d+)?"))return val(s,line);
+  try {
+   NumberParser p=new NumberParser(s,line);
+   double n=p.expression();p.space();
+   if(!p.done())err(line,"Unexpected character '"+p.current()+"' in calculation.");
+   return n==Math.rint(n)&&n<=Long.MAX_VALUE&&n>=Long.MIN_VALUE?(Object)(long)n:n;
+  } catch(Problem p){throw p;} catch(Exception e){err(line,"Invalid calculation: "+s);return null;}
+ }
+ private class NumberParser {
+  final String s;final int line;int pos=0;
+  NumberParser(String s,int l){this.s=s;line=l;}
+  void space(){while(pos<s.length()&&Character.isWhitespace(s.charAt(pos)))pos++;}
+  boolean done(){return pos>=s.length();}
+  char current(){return done()?'\0':s.charAt(pos);}
+  boolean eat(char c){space();if(current()==c){pos++;return true;}return false;}
+  double expression(){double x=term();while(true){if(eat('+'))x+=term();else if(eat('-'))x-=term();else return x;}}
+  double term(){double x=factor();while(true){if(eat('*'))x*=factor();else if(eat('/')){double d=factor();if(d==0)err(line,"Cannot divide by zero.");x/=d;}else return x;}}
+  double factor(){
+   space();if(eat('+'))return factor();if(eat('-'))return -factor();
+   if(eat('(')){double x=expression();if(!eat(')'))err(line,"Missing closing parenthesis.");return x;}
+   space();int start=pos;
+   while(!done()&&(Character.isDigit(current())||current()=='.'))pos++;
+   if(pos>start){try{return Double.parseDouble(s.substring(start,pos));}catch(Exception e){err(line,"Invalid number.");}}
+   if(!done()&&(Character.isLetter(current())||current()=='_')){
+    while(!done()&&(Character.isLetterOrDigit(current())||current()=='_'))pos++;
+    String key=s.substring(start,pos).toLowerCase(Locale.ROOT);Object v=vars.get(key);
+    if(!(v instanceof Number))err(line,"'"+key+"' must contain a number to use it in a calculation.");
+    return ((Number)v).doubleValue();
+   }
+   err(line,"Expected a number, variable, or parenthesis in calculation.");return 0;
   }
-  err(line,"Missing END for this block.");return -1;
  }
  private void block(int start,int limit,int depth){execute(Arrays.asList(Arrays.copyOfRange(lines,start,limit)),start,depth);}
  private void execute(List<String> code,int offset){execute(code,offset,0);}
@@ -56,11 +84,11 @@ public class SimpleScript {
    Matcher rep=Pattern.compile("(?i)^repeat\\s+(\\d+)\\s+times$").matcher(s);
    if(rep.matches()){int count=Integer.parseInt(rep.group(1));if(count>1000)err(l,"Repeat limit is 1,000.");int end=findEndLocal(code,i,l);List<String> body=code.subList(i,end);for(int n=0;n<count;n++)execute(body,offset+i,depth+1);i=end+1;continue;}
    Matcher wh=Pattern.compile("(?i)^when\\s+(.+?)\\s+(equals|not equals|greater than|less than|at least|at most)\\s+(.+)$").matcher(s);
-   if(wh.matches()){Object a=val(wh.group(1),l),b=val(wh.group(3),l);String op=wh.group(2).toLowerCase(Locale.ROOT);int cmp=(a instanceof Number&&b instanceof Number)?Double.compare(((Number)a).doubleValue(),((Number)b).doubleValue()):(a instanceof String&&b instanceof String)?((String)a).compareTo((String)b):Objects.equals(a,b)?0:Integer.MIN_VALUE;boolean yes=op.equals("equals")?Objects.equals(a,b):op.equals("not equals")?!Objects.equals(a,b):op.equals("greater than")?cmp>0:op.equals("less than")?cmp<0:op.equals("at least")?cmp>=0:cmp<=0;int end=findEndLocal(code,i,l);if(yes)execute(code.subList(i,end),offset+i,depth+1);i=end+1;continue;}
+   if(wh.matches()){Object a=evaluate(wh.group(1),l),b=evaluate(wh.group(3),l);String op=wh.group(2).toLowerCase(Locale.ROOT);int cmp=(a instanceof Number&&b instanceof Number)?Double.compare(((Number)a).doubleValue(),((Number)b).doubleValue()):(a instanceof String&&b instanceof String)?((String)a).compareTo((String)b):Objects.equals(a,b)?0:Integer.MIN_VALUE;boolean yes=op.equals("equals")?Objects.equals(a,b):op.equals("not equals")?!Objects.equals(a,b):op.equals("greater than")?cmp>0:op.equals("less than")?cmp<0:op.equals("at least")?cmp>=0:cmp<=0;int end=findEndLocal(code,i,l);if(yes)execute(code.subList(i,end),offset+i,depth+1);i=end+1;continue;}
    Matcher change=Pattern.compile("(?i)^([a-zA-Z_][\\w]*)\\s+(increase|decrease)\\s+(.+)$").matcher(s);
-   if(change.matches()){String k=change.group(1).toLowerCase(Locale.ROOT);if(!vars.containsKey(k))err(l,"Variable '"+k+"' has not been created.");Object a=vars.get(k),b=val(change.group(3),l);if(!(a instanceof Number)||!(b instanceof Number))err(l,"Increase/decrease require numbers.");double v=((Number)a).doubleValue()+("increase".equalsIgnoreCase(change.group(2))?1:-1)*((Number)b).doubleValue();vars.put(k,v==(long)v?(Object)(long)v:v);continue;}
+   if(change.matches()){String k=change.group(1).toLowerCase(Locale.ROOT);if(!vars.containsKey(k))err(l,"Variable '"+k+"' has not been created.");Object a=vars.get(k),b=evaluate(change.group(3),l);if(!(a instanceof Number)||!(b instanceof Number))err(l,"Increase/decrease require numbers.");double v=((Number)a).doubleValue()+("increase".equalsIgnoreCase(change.group(2))?1:-1)*((Number)b).doubleValue();vars.put(k,v==Math.rint(v)?(Object)(long)v:v);continue;}
    Matcher as=Pattern.compile("(?i)^([a-zA-Z_][\\w]*)\\s*=\\s*(.+)$").matcher(s);
-   if(as.matches()){Object v=val(as.group(2),l);if(as.group(1).equalsIgnoreCase("say"))out.append(v).append('\n');else vars.put(as.group(1).toLowerCase(Locale.ROOT),v);continue;}
+   if(as.matches()){Object v=evaluate(as.group(2),l);if(as.group(1).equalsIgnoreCase("say"))out.append(v).append('\n');else vars.put(as.group(1).toLowerCase(Locale.ROOT),v);continue;}
    err(l,"Instruction not recognised.");
   }
  }
