@@ -9,6 +9,7 @@ public class SimpleScript {
  public static class ButtonDef { public final String label; final List<String> body; ButtonDef(String l,List<String>b){label=l;body=b;} }
  public static class TapDef { final float x,y,radius; final List<String> body; TapDef(float a,float b,float r,List<String> c){x=a;y=b;radius=r;body=c;} }
  public static class TimerDef { final long intervalMs; final List<String> body; long lastRun; TimerDef(long ms,List<String> b){intervalMs=ms;body=b;} }
+ public static class InputDef { final String name; final List<String> body; InputDef(String n,List<String>b){name=n;body=b;} }
  public static class Graphic {
   public final String type,color;
   public final float x,y,x2,y2,width,height,radius,lineWidth; public final String text; public final int frames; public final float fps;
@@ -27,6 +28,7 @@ public class SimpleScript {
  private final List<ButtonDef> buttons=new ArrayList<>();
  private final List<Graphic> graphics=new ArrayList<>();
  private final List<TapDef> taps=new ArrayList<>();
+ private final List<InputDef> keyHandlers=new ArrayList<>(),swipeHandlers=new ArrayList<>();
  private final Map<String,List<String>> functions=new HashMap<>();
  private final List<TimerDef> timers=new ArrayList<>();
  private final List<String> soundEvents=new ArrayList<>();
@@ -38,7 +40,7 @@ public class SimpleScript {
  private String background="#ffffff";
 
  public Result run(String src) {
-  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();functions.clear();timers.clear();soundEvents.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
+  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();keyHandlers.clear();swipeHandlers.clear();functions.clear();timers.clear();soundEvents.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
   try { block(0,lines.length,0); return result(true); }
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
@@ -54,6 +56,9 @@ public class SimpleScript {
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  }
  public Result tap(float x,float y) { out.setLength(0); try { for(TapDef t:new ArrayList<>(taps)){float dx=x-t.x,dy=y-t.y;if(dx*dx+dy*dy<=t.radius*t.radius)execute(t.body,0);} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
+ public Result key(String name){return runInput(keyHandlers,name);}
+ public Result swipe(String direction){return runInput(swipeHandlers,direction);}
+ private Result runInput(List<InputDef> handlers,String name){out.setLength(0);try{for(InputDef d:new ArrayList<>(handlers))if(d.name.equalsIgnoreCase(name))execute(d.body,0);return result(true);}catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}}
  private void appendConsoleLine(String value){out.append(value).append('\n');trimConsole();}
  private void trimConsole(){String[] a=out.toString().split("\n",-1);int count=a.length-1;if(count>consoleMaxLines){StringBuilder b=new StringBuilder();for(int i=count-consoleMaxLines;i<count;i++)b.append(a[i]).append('\n');out.setLength(0);out.append(b);}}
  private List<String> consoleLines(){List<String> a=new ArrayList<>(Arrays.asList(out.toString().split("\n",-1)));if(!a.isEmpty()&&a.get(a.size()-1).isEmpty())a.remove(a.size()-1);return a;}
@@ -182,6 +187,10 @@ public class SimpleScript {
    if(timer.matches()){double seconds=Double.parseDouble(timer.group(1));if(seconds<=0||seconds>86400)err(l,"Timer interval must be above 0 and no more than 86,400 seconds.");int end=findEndLocal(code,i,l);timers.add(new TimerDef(Math.max(1,(long)(seconds*1000)),new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher tap=Pattern.compile("(?i)^on\\s+tap\\s+at\\s+(.+?)\\s+within\\s+(.+?)\\s+do$").matcher(s);
    if(tap.matches()){String[] point=pair(tap.group(1),l);float tx=number(point[0],l),ty=number(point[1],l),tr=number(tap.group(2),l);if(tr<=0)err(l,"Tap area radius must be greater than zero.");int end=findEndLocal(code,i,l);taps.add(new TapDef(tx,ty,tr,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
+   Matcher key=Pattern.compile("(?i)^on\\s+key\\s+[\"']([a-z0-9_ -]+)[\"']\\s+do$").matcher(s);
+   if(key.matches()){String name=key.group(1).trim().toLowerCase(Locale.ROOT);if(!Arrays.asList("left","right","up","down","space","enter","escape","a","b","x","y").contains(name))err(l,"Supported keys: left, right, up, down, space, enter, escape, a, b, x, y.");int end=findEndLocal(code,i,l);keyHandlers.add(new InputDef(name,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
+   Matcher swipe=Pattern.compile("(?i)^on\\s+swipe\\s+(left|right|up|down)\\s+do$").matcher(s);
+   if(swipe.matches()){int end=findEndLocal(code,i,l);swipeHandlers.add(new InputDef(swipe.group(1).toLowerCase(Locale.ROOT),new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
    if(bg.matches()){background=colorValue(bg.group(1),l);continue;}
    Matcher animatedDraw=Pattern.compile("(?i)^draw\\s+animated\\s+image\\s+([\"'])(.*?)\\1\\s+at\\s+(.+)$").matcher(s);
@@ -207,7 +216,7 @@ public class SimpleScript {
    err(l,"Instruction not recognised.");
   }
  }
- private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
+ private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|on\\s+key\\s+.+\\s+do|on\\s+swipe\\s+(left|right|up|down)\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+|draw\\s+image\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
