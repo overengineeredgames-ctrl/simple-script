@@ -28,7 +28,7 @@ public class SimpleScript {
   vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();background="#ffffff";lines=src.replace("\r","").split("\n",-1);
   try { block(0,lines.length,0); return result(true); }
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
-  catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
+  catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  }
  public Result press(int index) {
   out.setLength(0);
