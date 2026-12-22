@@ -11,8 +11,9 @@ public class SimpleScript {
  public static class TimerDef { final long intervalMs; final List<String> body; long lastRun; TimerDef(long ms,List<String> b){intervalMs=ms;body=b;} }
  public static class Graphic {
   public final String type,color;
-  public final float x,y,x2,y2,width,height,radius,lineWidth;
-  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw){type=t;color=c;x=a;y=b;x2=d;y2=e;width=w;height=h;radius=r;lineWidth=lw;}
+  public final float x,y,x2,y2,width,height,radius,lineWidth; public final String text;
+  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw){this(t,c,a,b,d,e,w,h,r,lw,"");}
+  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw,String value){type=t;color=c;x=a;y=b;x2=d;y2=e;width=w;height=h;radius=r;lineWidth=lw;text=value;}
  }
  public static class Result {
   public final boolean ok; public final String text; public final List<ButtonDef> buttons; public final List<Graphic> graphics; public final List<TapDef> taps; public final String background;
@@ -27,6 +28,7 @@ public class SimpleScript {
  private final List<TapDef> taps=new ArrayList<>();
  private final Map<String,List<String>> functions=new HashMap<>();
  private final List<TimerDef> timers=new ArrayList<>();
+ private final List<String> soundEvents=new ArrayList<>();
  private SharedPreferences saves;
  public SimpleScript(){}
  public SimpleScript(Context context){saves=context.getSharedPreferences("simplescript_games",Context.MODE_PRIVATE);}
@@ -34,12 +36,13 @@ public class SimpleScript {
  private String background="#ffffff";
 
  public Result run(String src) {
-  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();functions.clear();timers.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
+  vars.clear();out.setLength(0);buttons.clear();graphics.clear();taps.clear();functions.clear();timers.clear();soundEvents.clear();consoleMaxLines=100;background="#ffffff";lines=src.replace("\r","").split("\n",-1);
   try { block(0,lines.length,0); return result(true); }
   catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
   catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);}
  }
  public boolean hasTimers(){return !timers.isEmpty();}
+ public List<String> drainSoundEvents(){List<String> copy=new ArrayList<>(soundEvents);soundEvents.clear();return copy;}
  public Result tick(long now) { try { for(TimerDef t:new ArrayList<>(timers)){if(t.lastRun==0||now-t.lastRun>=t.intervalMs){t.lastRun=now;execute(t.body,0);}} return result(true); } catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),new ArrayList<>(taps),background);} }
  public Result press(int index) {
   out.setLength(0);
@@ -123,6 +126,7 @@ public class SimpleScript {
   else if(w<=0||h<=0)err(line,"Shape width and height must be greater than zero.");
   graphics.add(new Graphic(type,c,x,y,x2,y2,w,h,r,lw));
  }
+ private void addText(String value,String coords,List<String> body,int offset,int line){String[] p=pair(coords,line);float x=number(p[0],line),y=number(p[1],line),size=24;String c="#222222";for(int j=0;j<body.size();j++){String q=body.get(j).trim();if(q.isEmpty()||q.startsWith("#"))continue;Matcher m=Pattern.compile("(?i)^(size|color)\\s*=\\s*(.+)$").matcher(q);if(!m.matches())err(offset+j+1,"Text properties are size and color.");if(m.group(1).equalsIgnoreCase("color"))c=colorValue(m.group(2),offset+j+1);else size=number(m.group(2),offset+j+1);}if(size<=0||size>200)err(line,"Text size must be between 1 and 200.");graphics.add(new Graphic("text",c,x,y,0,0,0,0,0,size,value));}
  private void addLine(String coords,List<String> body,int offset,int line){
   Matcher m=Pattern.compile("(?i)^(.+?)\\s+to\\s+(.+)$").matcher(coords);
   if(!m.matches())err(line,"Use: draw line from x, y to x, y");
@@ -150,6 +154,9 @@ public class SimpleScript {
    if(s.equalsIgnoreCase("save game")){if(saves==null)err(l,"Save storage is unavailable.");SharedPreferences.Editor se=saves.edit();se.clear();for(Map.Entry<String,Object> entry:vars.entrySet()){Object value=entry.getValue();String type=value instanceof Number?"N":value instanceof Boolean?"B":"S";se.putString(entry.getKey(),type+":"+String.valueOf(value));}se.apply();appendConsoleLine("Game saved.");continue;}
    if(s.equalsIgnoreCase("load game")){if(saves==null)err(l,"Save storage is unavailable.");Map<String,?> saved=saves.getAll();for(Map.Entry<String,?> entry:saved.entrySet()){if(!(entry.getValue() instanceof String))continue;String raw=(String)entry.getValue();int colon=raw.indexOf(":");if(colon!=1)continue;String value=raw.substring(2);try{if(raw.startsWith("N:"))vars.put(entry.getKey(),value.contains(".")?Double.parseDouble(value):Long.parseLong(value));else if(raw.startsWith("B:"))vars.put(entry.getKey(),Boolean.parseBoolean(value));else vars.put(entry.getKey(),value);}catch(Exception ignored){}}appendConsoleLine("Game loaded.");continue;}
    if(s.equalsIgnoreCase("clear canvas")){graphics.clear();taps.clear();background="#ffffff";continue;}
+   Matcher sound=Pattern.compile("(?i)^play\\s+sound\\s+[\"']([a-zA-Z0-9_-]+)[\"']$").matcher(s);
+   if(sound.matches()){String name=sound.group(1).toLowerCase(Locale.ROOT);if(!Arrays.asList("click","coin","success","error","jump","pop").contains(name))err(l,"Unknown sound. Try click, coin, success, error, jump, or pop.");soundEvents.add(name);continue;}
+
    Matcher maxLine=Pattern.compile("(?i)^set\\s+console\\s+max\\s+line\\s+(\\d+)$").matcher(s);
    if(maxLine.matches()){int n=Integer.parseInt(maxLine.group(1));if(n<1||n>10000)err(l,"Console maximum must be between 1 and 10,000.");consoleMaxLines=n;trimConsole();continue;}
    Matcher del=Pattern.compile("(?i)^delete\\s+console\\s+line\\s+(\\d+)$").matcher(s);
@@ -166,6 +173,8 @@ public class SimpleScript {
    if(tap.matches()){String[] point=pair(tap.group(1),l);float tx=number(point[0],l),ty=number(point[1],l),tr=number(tap.group(2),l);if(tr<=0)err(l,"Tap area radius must be greater than zero.");int end=findEndLocal(code,i,l);taps.add(new TapDef(tx,ty,tr,new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
    if(bg.matches()){background=colorValue(bg.group(1),l);continue;}
+   Matcher textDraw=Pattern.compile("(?i)^draw\\s+text\\s+([\"'])(.*?)\\1\\s+at\\s+(.+)$").matcher(s);
+   if(textDraw.matches()){int end=findEndLocal(code,i,l);addText(textDraw.group(2),textDraw.group(3),code.subList(i,end),offset+i,l);i=end+1;continue;}
    Matcher line=Pattern.compile("(?i)^draw\\s+line\\s+from\\s+(.+)$").matcher(s);
    if(line.matches()){int end=findEndLocal(code,i,l);addLine(line.group(1),code.subList(i,end),offset+i,l);i=end+1;continue;}
    Matcher shape=Pattern.compile("(?i)^draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+(.+)$").matcher(s);
@@ -183,7 +192,7 @@ public class SimpleScript {
    err(l,"Instruction not recognised.");
   }
  }
- private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
+ private int findOtherwiseLocal(List<String> code,int from,int end){int nested=0;for(int j=from;j<end;j++){String q=code.get(j).trim();if(q.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|create\\s+function\\s+[a-zA-Z_][\\w]*|on\\s+tap\\s+at\\s+.+\\s+within\\s+.+\\s+do|every\\s+.+\\s+seconds?\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+|draw\\s+text\\s+.+\\s+at\\s+.+)$"))nested++;else if(q.equalsIgnoreCase("end"))nested--;else if(nested==0&&q.equalsIgnoreCase("otherwise"))return j;}return -1;}
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
