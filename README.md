@@ -2,7 +2,7 @@
 
 SimpleScript is an OEG beginner-friendly language built around readable instructions rather than JavaScript-style syntax. It is designed first for indie developers who want to build games and interactive projects without fighting complicated syntax.
 
-## Runtime v0.7 — Console & Functions
+## Runtime v0.8 — Game Preview Mode
 
 The Android runtime now includes:
 - A built-in multiline SimpleScript code editor.
@@ -14,6 +14,7 @@ The Android runtime now includes:
 - Circular canvas tap zones execute SimpleScript code when touched.
 - Console output can be limited, cleared, deleted, and replaced by line number.
 - Named functions can be defined and called with simple commands.
+- Run a program in a dedicated full-screen game view inside the same app, then return to the editor without losing source code.
 
 ## Drawing syntax
 
