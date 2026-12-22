@@ -5,26 +5,36 @@ import java.util.regex.*;
 
 public class SimpleScript {
  public static class ButtonDef { public final String label; final List<String> body; ButtonDef(String l,List<String>b){label=l;body=b;} }
- public static class Result { public final boolean ok; public final String text; public final List<ButtonDef> buttons; Result(boolean a,String b,List<ButtonDef> c){ok=a;text=b;buttons=c;} }
+ public static class Graphic {
+  public final String type,color;
+  public final float x,y,x2,y2,width,height,radius,lineWidth;
+  Graphic(String t,String c,float a,float b,float d,float e,float w,float h,float r,float lw){type=t;color=c;x=a;y=b;x2=d;y2=e;width=w;height=h;radius=r;lineWidth=lw;}
+ }
+ public static class Result {
+  public final boolean ok; public final String text; public final List<ButtonDef> buttons; public final List<Graphic> graphics; public final String background;
+  Result(boolean a,String b,List<ButtonDef> c,List<Graphic> g,String bg){ok=a;text=b;buttons=c;graphics=g;background=bg;}
+ }
  static class Problem extends RuntimeException { int line; Problem(int l,String m){super(m);line=l;} }
  private Map<String,Object> vars=new HashMap<>();
  private StringBuilder out=new StringBuilder();
  private String[] lines;
  private final List<ButtonDef> buttons=new ArrayList<>();
+ private final List<Graphic> graphics=new ArrayList<>();
+ private String background="#ffffff";
 
  public Result run(String src) {
-  vars.clear();out.setLength(0);buttons.clear();lines=src.replace("\r","").split("\n",-1);
+  vars.clear();out.setLength(0);buttons.clear();graphics.clear();background="#ffffff";lines=src.replace("\r","").split("\n",-1);
   try { block(0,lines.length,0); return result(true); }
-  catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons));}
-  catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons));}
+  catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
+  catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
  }
  public Result press(int index) {
   out.setLength(0);
   try { if(index<0||index>=buttons.size())throw new Problem(1,"Unknown button."); execute(buttons.get(index).body,0); return result(true); }
-  catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons));}
-  catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons));}
+  catch(Problem p){return new Result(false,"SimpleScript error on line "+p.line+":\n"+p.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
+  catch(Exception e){return new Result(false,"Runtime error: "+e.getMessage(),new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
  }
- private Result result(boolean ok){String s=out.length()==0?"(No output)":out.toString().trim();return new Result(ok,s,new ArrayList<>(buttons));}
+ private Result result(boolean ok){String s=out.length()==0?"(No output)":out.toString().trim();return new Result(ok,s,new ArrayList<>(buttons),new ArrayList<>(graphics),background);}
  private void err(int l,String m){throw new Problem(l,m);}
  private Object val(String raw,int l){
   String s=raw.trim();
@@ -48,7 +58,7 @@ public class SimpleScript {
  }
  private class NumberParser {
   final String s;final int line;int pos=0;
-  NumberParser(String s,int l){this.s=s;line=l;}
+  NumberParser(String s,int l){s=s.trim();this.s=s;line=l;}
   void space(){while(pos<s.length()&&Character.isWhitespace(s.charAt(pos)))pos++;}
   boolean done(){return pos>=s.length();}
   char current(){return done()?'\0':s.charAt(pos);}
@@ -70,6 +80,45 @@ public class SimpleScript {
    err(line,"Expected a number, variable, or parenthesis in calculation.");return 0;
   }
  }
+ private float number(String raw,int line){Object v=evaluate(raw,line);if(!(v instanceof Number))err(line,"A drawing coordinate or size must be a number.");return ((Number)v).floatValue();}
+ private String colorValue(String raw,int line){
+  Object v=evaluate(raw,line);if(!(v instanceof String))err(line,"A color must be text, like \"brown\" or \"#884422\".");
+  String c=((String)v).trim().toLowerCase(Locale.ROOT);
+  if(!c.matches("#[0-9a-f]{6}|#[0-9a-f]{8}|[a-z]+"))err(line,"Use a color name or a hex color such as #884422.");
+  return c;
+ }
+ private String[] pair(String raw,int line){String[] p=raw.split(",",-1);if(p.length!=2)err(line,"Use two coordinates separated by a comma, like 200, 150.");return p;}
+ private void addShape(String type,String coords,List<String> body,int offset,int line){
+  String[] p=pair(coords,line);float x=number(p[0],line),y=number(p[1],line);
+  float w=80,h=60,r=30,lw=3,x2=0,y2=0;String c="#222222";
+  for(int j=0;j<body.size();j++){
+   String s=body.get(j).trim();if(s.isEmpty()||s.startsWith("#"))continue;
+   Matcher m=Pattern.compile("(?i)^(radius|width|height|color)\\s*=\\s*(.+)$").matcher(s);
+   if(!m.matches())err(offset+j+1,"Unknown drawing property. Use radius, width, height, or color.");
+   String key=m.group(1).toLowerCase(Locale.ROOT),v=m.group(2);
+   if(key.equals("color"))c=colorValue(v,offset+j+1);
+   else if(key.equals("radius"))r=number(v,offset+j+1);
+   else if(key.equals("width"))w=number(v,offset+j+1);
+   else h=number(v,offset+j+1);
+  }
+  if(type.equals("circle")){if(r<=0)err(line,"Circle radius must be greater than zero.");}
+  else if(w<=0||h<=0)err(line,"Shape width and height must be greater than zero.");
+  graphics.add(new Graphic(type,c,x,y,x2,y2,w,h,r,lw));
+ }
+ private void addLine(String coords,List<String> body,int offset,int line){
+  Matcher m=Pattern.compile("(?i)^(.+?)\\s+to\\s+(.+)$").matcher(coords);
+  if(!m.matches())err(line,"Use: draw line from x, y to x, y");
+  String[] a=pair(m.group(1),line),b=pair(m.group(2),line);
+  float x=number(a[0],line),y=number(a[1],line),x2=number(b[0],line),y2=number(b[1],line),lw=4;String c="#222222";
+  for(int j=0;j<body.size();j++){
+   String s=body.get(j).trim();if(s.isEmpty()||s.startsWith("#"))continue;
+   Matcher prop=Pattern.compile("(?i)^(color|width)\\s*=\\s*(.+)$").matcher(s);
+   if(!prop.matches())err(offset+j+1,"Line properties are color and width.");
+   if(prop.group(1).equalsIgnoreCase("color"))c=colorValue(prop.group(2),offset+j+1);else lw=number(prop.group(2),offset+j+1);
+  }
+  if(lw<=0)err(line,"Line width must be greater than zero.");
+  graphics.add(new Graphic("line",c,x,y,x2,y2,0,0,0,lw));
+ }
  private void block(int start,int limit,int depth){execute(Arrays.asList(Arrays.copyOfRange(lines,start,limit)),start,depth);}
  private void execute(List<String> code,int offset){execute(code,offset,0);}
  private void execute(List<String> code,int offset,int depth){
@@ -79,6 +128,12 @@ public class SimpleScript {
    String s=code.get(i).trim();int l=offset+i+1;i++;
    if(s.isEmpty()||s.startsWith("#"))continue;
    if(s.equalsIgnoreCase("end"))err(l,"END without an opening block.");
+   Matcher bg=Pattern.compile("(?i)^draw\\s+background\\s*=\\s*(.+)$").matcher(s);
+   if(bg.matches()){background=colorValue(bg.group(1),l);continue;}
+   Matcher line=Pattern.compile("(?i)^draw\\s+line\\s+from\\s+(.+)$").matcher(s);
+   if(line.matches()){int end=findEndLocal(code,i,l);addLine(line.group(1),code.subList(i,end),offset+i,l);i=end+1;continue;}
+   Matcher shape=Pattern.compile("(?i)^draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+(.+)$").matcher(s);
+   if(shape.matches()){int end=findEndLocal(code,i,l);String type=shape.group(1).toLowerCase(Locale.ROOT);addShape(type,shape.group(2),code.subList(i,end),offset+i,l);i=end+1;continue;}
    Matcher btn=Pattern.compile("(?i)^button\\s+([\"'])(.*?)\\1\\s+do$").matcher(s);
    if(btn.matches()){int end=findEndLocal(code,i,l);buttons.add(new ButtonDef(btn.group(2),new ArrayList<>(code.subList(i,end))));i=end+1;continue;}
    Matcher rep=Pattern.compile("(?i)^repeat\\s+(\\d+)\\s+times$").matcher(s);
@@ -95,7 +150,7 @@ public class SimpleScript {
  private int findEndLocal(List<String> code,int from,int line){
   int nested=0;
   for(int j=from;j<code.size();j++){String s=code.get(j).trim();
-   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do)$"))nested++;
+   if(s.matches("(?i)^(when\\s+.+|repeat\\s+\\d+\\s+times|button\\s+.+\\s+do|draw\\s+(circle|rectangle|square|triangle)\\s+at\\s+.+|draw\\s+line\\s+from\\s+.+)$"))nested++;
    else if(s.equalsIgnoreCase("end")){if(nested==0)return j;nested--;}
   }
   err(line,"Missing END for this block.");return -1;
