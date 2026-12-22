@@ -1,5 +1,41 @@
 # OEG SimpleScript Android Runtime
 
+## Runtime v1.0 — Game Systems Foundation
+
+The v1.0 runtime adds a timed game-update system, persistent variable saves, and `otherwise` branches. Existing editor, graphics, tap zones, buttons, functions, and full-screen game preview remain part of the runtime.
+
+### Timers
+
+```ss
+cookies = 0
+
+every 1 second do
+    cookies increase 1
+    say = cookies
+end
+```
+
+Timers run while the full-screen game preview is open. Their code runs at the requested interval, independently of player taps.
+
+### Conditional alternatives
+
+```ss
+when cookies at least 100
+    say = "You can afford this!"
+otherwise
+    say = "Keep collecting!"
+end
+```
+
+### Save and load
+
+```ss
+save game
+load game
+```
+
+These commands save and restore program variables using the Android app's private storage. Save data is local to this app installation.
+
 SimpleScript is an OEG beginner-friendly language built around readable instructions rather than JavaScript-style syntax. It is designed first for indie developers who want to build games and interactive projects without fighting complicated syntax.
 
 ## Runtime v0.9 — Live Game HUD
