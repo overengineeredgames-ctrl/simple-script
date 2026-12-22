@@ -1,5 +1,21 @@
 # OEG SimpleScript Android Runtime
 
+## Runtime v1.3 — Animated Sprites
+
+Imported images can now be used as horizontal sprite sheets. Put animation frames side-by-side in one image, in playback order, with equal frame widths and a shared height.
+
+```ss
+draw background = "white"
+draw animated image "player" at 200, 150
+    width = 96
+    height = 96
+    frames = 6
+    fps = 8
+end
+```
+
+`frames` is the number of equally sized horizontal frames (1–120); `fps` is playback speed (1–60 frames per second). The image is scaled to the requested width and height. Animation runs in the editor preview and full-screen game view.
+
 ## Runtime v1.2 — Imported Images
 
 The Android editor now includes an **IMPORT IMAGE** action. Choose an image from Android's document picker; the runtime keeps read access to the selected image and registers it by its filename (without the extension). Imported images can be drawn on the 400 × 300 game canvas.
