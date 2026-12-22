@@ -144,7 +144,7 @@ public class SimpleScript {
    Matcher del=Pattern.compile("(?i)^delete\\s+console\\s+line\\s+(\\d+)$").matcher(s);
    if(del.matches()){int n=Integer.parseInt(del.group(1));List<String> a=consoleLines();if(n<1||n>a.size())err(l,"Console line "+n+" does not exist.");a.remove(n-1);writeConsole(a);continue;}
    Matcher repl=Pattern.compile("(?i)^replace\\s+console\\s+line\\s+(\\d+)\\s+with\\s+(.+)$").matcher(s);
-   if(repl.matches()){int n=Integer.parseInt(repl.group(1));List<String> a=consoleLines();if(n<1||n>a.size())err(l,"Console line "+n+" does not exist.");Object v=evaluate(repl.group(2),l);a.set(n-1,String.valueOf(v));writeConsole(a);continue;}
+   if(repl.matches()){int n=Integer.parseInt(repl.group(1));List<String> a=consoleLines();if(n<1||n>a.size())err(l,"Console line "+n+" does not exist.");String expression=repl.group(2).trim();if(expression.toLowerCase(Locale.ROOT).startsWith("say")){expression=expression.substring(3).trim();if(expression.startsWith("="))expression=expression.substring(1).trim();}Object v=evaluate(expression,l);a.set(n-1,String.valueOf(v));writeConsole(a);continue;}
    Matcher fn=Pattern.compile("(?i)^create\\s+function\\s+([a-zA-Z_][\\w]*)$").matcher(s);
    if(fn.matches()){int end=findEndLocal(code,i,l);functions.put(fn.group(1).toLowerCase(Locale.ROOT),new ArrayList<>(code.subList(i,end)));i=end+1;continue;}
    Matcher call=Pattern.compile("(?i)^call\\s+([a-zA-Z_][\\w]*)$").matcher(s);
