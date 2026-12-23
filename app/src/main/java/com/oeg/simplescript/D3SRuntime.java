@@ -53,8 +53,7 @@ public class D3SRuntime extends View {
  }
  void parse(String src){
   LinkedHashMap<String,Obj> named=new LinkedHashMap<>();
-  String[] lines=src.split("\\r?\
-");
+  String[] lines=src.split("\\r?\\n");
   Pattern create=Pattern.compile("^\\s*([A-Za-z_]\\w*)\\s*=\\s*create\\s+(cube|box|sphere|plane|cylinder)\\s*$",Pattern.CASE_INSENSITIVE);
   Pattern vec=Pattern.compile("\\(\\s*(-?[0-9.]+)\\s*,\\s*(-?[0-9.]+)\\s*,\\s*(-?[0-9.]+)\\s*\\)");
   for(String raw:lines){
