@@ -33,7 +33,7 @@ floor color = "green"
 
 - `object spin = (x, y, z)` — continuous rotation in degrees per second.
 - `light ambient = 0.0..1.0` — ambient scene brightness.
-- `light direction = (x, y, z)` — directional-light orientation setting.
+- `light direction = (x, y, z)` — directional light that affects face brightness.
 - `object texture = "imageName"` — use an image imported through the app's IMAGE button as a texture. The name is the imported image name shown by the app.
 - Animated scenes redraw automatically while objects are spinning.
 - Drag inside the 3D preview to orbit the camera.
