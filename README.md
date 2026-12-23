@@ -1,3 +1,44 @@
+# D.3S Runtime 0.4 — Basic Physics
+
+SimpleScript 1.12 adds an initial physics simulation to D.3S previews.
+
+Supported object properties:
+
+```d3s
+world = create world
+camera position = (0, 5, 10)
+camera look at = (0, 0, 0)
+
+floor = create plane
+floor position = (0, -2, 0)
+floor scale = 5
+floor color = "green"
+
+ball = create sphere
+ball position = (0, 4, 0)
+ball color = "orange"
+ball collider = true
+ball gravity = true
+ball mass = 1
+ball restitution = 0.75
+
+crate = create cube
+crate position = (2, 1, 0)
+crate collider = true
+crate velocity = (-1, 0, 0)
+crate mass = 2
+crate restitution = 0.3
+```
+
+- `gravity = true` enables downward acceleration (currently -9.8 world units/s²).
+- `velocity = (x, y, z)` sets initial velocity in world units per second.
+- `mass` affects how dynamic bodies respond to collisions; minimum is 0.01.
+- `restitution` (or `bounce`) ranges from 0 to 1.
+- Collider bodies use a simple sphere approximation. Plane objects can act as horizontal floors.
+- This is an early, lightweight physics system, not a full rigid-body engine. Static objects are not moved by collision response.
+
+---
+
 # SimpleScript v1.11 — D.3S Interaction 0.3
 
 D.3S preview now supports selecting and moving objects with touch, plus basic overlap detection for objects that enable colliders.
