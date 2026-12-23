@@ -53,7 +53,8 @@ public class D3SRuntime extends View {
  }
  void parse(String src){
   LinkedHashMap<String,Obj> named=new LinkedHashMap<>();
-  String[] lines=src.split("\\r?\\n");
+  String[] lines=src.split("\\r?\
+");
   Pattern create=Pattern.compile("^\\s*([A-Za-z_]\\w*)\\s*=\\s*create\\s+(cube|box|sphere|plane|cylinder)\\s*$",Pattern.CASE_INSENSITIVE);
   Pattern vec=Pattern.compile("\\(\\s*(-?[0-9.]+)\\s*,\\s*(-?[0-9.]+)\\s*,\\s*(-?[0-9.]+)\\s*\\)");
   for(String raw:lines){
@@ -117,7 +118,8 @@ public class D3SRuntime extends View {
   for(int i=-10;i<=10;i++){line3(c,i,0,-10,i,0,10);line3(c,-10,0,i,10,0,i);}
   p.setStyle(Paint.Style.FILL);
   updateCollisions();
-  for(int i=0;i<objects.size();i++){Obj o=objects.get(i);if(o.type.equals("sphere"))drawSphere(c,o);else if(o.type.equals("plane"))drawPlane(c,o);else if(o.type.equals("cylinder"))drawCylinder(c,o);else drawCube(c,o);}\n  if(selected>=0&&selected<objects.size()){float[] q=project(objects.get(selected).x,objects.get(selected).y,objects.get(selected).z);p.setColor(Color.YELLOW);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawCircle(q[0],q[1],22,p);p.setStyle(Paint.Style.FILL);}
+  for(int i=0;i<objects.size();i++){Obj o=objects.get(i);if(o.type.equals("sphere"))drawSphere(c,o);else if(o.type.equals("plane"))drawPlane(c,o);else if(o.type.equals("cylinder"))drawCylinder(c,o);else drawCube(c,o);}
+  if(selected>=0&&selected<objects.size()){float[] q=project(objects.get(selected).x,objects.get(selected).y,objects.get(selected).z);p.setColor(Color.YELLOW);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawCircle(q[0],q[1],22,p);p.setStyle(Paint.Style.FILL);}
   p.setColor(Color.WHITE);p.setTextSize(13);p.setStyle(Paint.Style.FILL);
   c.drawText(status+"  ·  "+objects.size()+" objects",12,22,p);
   c.drawText("Tap an object to select · drag object to move · drag empty space to orbit",12,getHeight()-14,p);
