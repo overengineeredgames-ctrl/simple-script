@@ -2,5 +2,5 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.oeg.simplescript'
     compileSdk 35
-    defaultConfig { applicationId 'com.oeg.simplescript'; minSdk 23; targetSdk 28; versionCode 15; versionName '1.7' }
+    defaultConfig { applicationId 'com.oeg.simplescript'; minSdk 23; targetSdk 28; versionCode 16; versionName '1.8' }
 }
