@@ -1,3 +1,56 @@
+# SimpleScript v1.7 — Game Entities
+
+SimpleScript now supports named game entities in addition to physics bodies. Entities are lightweight movable objects rendered as rectangles. They can be moved directly, given velocity, pushed with forces, stopped, and removed. Entity defaults are zero gravity and non-solid, making them useful for players, enemies, projectiles, and pickups without requiring physics behavior unless you enable it.
+
+```ss
+scene "level" do
+    draw background = "#dceeff"
+
+    create entity "player" at 70, 150
+        width = 32
+        height = 32
+        color = "blue"
+    end
+
+    create entity "pickup" at 260, 150
+        width = 18
+        height = 18
+        color = "yellow"
+    end
+
+    button "MOVE RIGHT" do
+        player move by 15, 0
+    end
+
+    button "MOVE LEFT" do
+        player move by -15, 0
+    end
+
+    button "RESET PLAYER" do
+        player move to 70, 150
+        player stop
+    end
+
+    button "REMOVE PICKUP" do
+        destroy object "pickup"
+    end
+end
+
+go to scene "level"
+```
+
+Commands:
+- `create entity "name" at x, y ... end` — create a named object.
+- `name move to x, y` — set its position.
+- `name move by x, y` — move relative to its current position.
+- `name velocity = x, y` — set its movement velocity.
+- `name apply force x, y` — change its velocity.
+- `name stop` — stop its movement.
+- `destroy object "name"` — remove it from the active scene.
+- Add `gravity`, `bounce`, and `solid` properties to enable physics behavior. Entity defaults are gravity 0 and non-solid.
+
+Entity positions use the existing 400×300 game canvas coordinate system. Entities are scene-local and are cleared when switching scenes. This is a first entity layer, not yet a full component system, animation controller, or collision-event framework.
+
 # OEG SimpleScript Android Runtime
 
 ## Runtime v1.6 — Scenes & Game States
