@@ -74,7 +74,8 @@ public class D3SRuntime extends View {
    else if(prop.equals("spin")||prop.equals("rotation speed")){float[] v=vector(right,vec);if(v!=null){o.spinX=v[0];o.spinY=v[1];o.spinZ=v[2];}}
    else if(prop.equals("scale")){float[] v=vector(right,vec);if(v!=null){o.sx=v[0];o.sy=v[1];o.sz=v[2];}else try{o.sx=o.sy=o.sz=Float.parseFloat(right);}catch(Exception ignored){}}
    else if(prop.equals("color"))o.color=quoted(right);
-   else if(prop.equals("texture"))o.texture=quoted(right).toLowerCase(Locale.ROOT);\n   else if(prop.equals("collider"))o.collider=right.equalsIgnoreCase("true")||right.equalsIgnoreCase("yes");
+   else if(prop.equals("texture"))o.texture=quoted(right).toLowerCase(Locale.ROOT);
+   else if(prop.equals("collider"))o.collider=right.equalsIgnoreCase("true")||right.equalsIgnoreCase("yes");
   }
   objects.addAll(named.values());
  }
@@ -115,10 +116,12 @@ public class D3SRuntime extends View {
   c.drawColor(color(background));p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1);p.setColor(0x334b6688);
   for(int i=-10;i<=10;i++){line3(c,i,0,-10,i,0,10);line3(c,-10,0,i,10,0,i);}
   p.setStyle(Paint.Style.FILL);
-  updateCollisions();\n  for(int i=0;i<objects.size();i++){Obj o=objects.get(i);if(o.type.equals("sphere"))drawSphere(c,o);else if(o.type.equals("plane"))drawPlane(c,o);else if(o.type.equals("cylinder"))drawCylinder(c,o);else drawCube(c,o);}\n  if(selected>=0&&selected<objects.size()){float[] q=project(objects.get(selected).x,objects.get(selected).y,objects.get(selected).z);p.setColor(Color.YELLOW);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawCircle(q[0],q[1],22,p);p.setStyle(Paint.Style.FILL);}
+  updateCollisions();
+  for(int i=0;i<objects.size();i++){Obj o=objects.get(i);if(o.type.equals("sphere"))drawSphere(c,o);else if(o.type.equals("plane"))drawPlane(c,o);else if(o.type.equals("cylinder"))drawCylinder(c,o);else drawCube(c,o);}\n  if(selected>=0&&selected<objects.size()){float[] q=project(objects.get(selected).x,objects.get(selected).y,objects.get(selected).z);p.setColor(Color.YELLOW);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawCircle(q[0],q[1],22,p);p.setStyle(Paint.Style.FILL);}
   p.setColor(Color.WHITE);p.setTextSize(13);p.setStyle(Paint.Style.FILL);
   c.drawText(status+"  ·  "+objects.size()+" objects",12,22,p);
-  c.drawText("Tap an object to select · drag object to move · drag empty space to orbit",12,getHeight()-14,p);\n  if(collisions>0)c.drawText("Collisions: "+collisions,12,42,p);
+  c.drawText("Tap an object to select · drag object to move · drag empty space to orbit",12,getHeight()-14,p);
+  if(collisions>0)c.drawText("Collisions: "+collisions,12,42,p);
   if(animated)postInvalidateDelayed(16);
  }
  void line3(Canvas c,float ax,float ay,float az,float bx,float by,float bz){float[] a=project(ax,ay,az),b=project(bx,by,bz);p.setStyle(Paint.Style.STROKE);c.drawLine(a[0],a[1],b[0],b[1],p);}
