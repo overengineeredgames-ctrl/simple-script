@@ -22,7 +22,7 @@ public class D3SRuntime extends View {
   String[] lines=src.split("\\r?\\n");
   Pattern create=Pattern.compile("^\\s*([A-Za-z_]\\w*)\\s*=\\s*create\\s+(cube|box|sphere|plane|cylinder)\\s*$",Pattern.CASE_INSENSITIVE);
   Pattern vec=Pattern.compile("\\(\\s*(-?[0-9.]+)\\s*,\\s*(-?[0-9.]+)\\s*,\\s*(-?[0-9.]+)\\s*\\)");
-  for(String raw:lines){String s=raw.replaceAll("#.*$","").trim();if(s.isEmpty())continue;Matcher m=create.matcher(s);
+  for(String raw:lines){String s=raw.trim();if(s.isEmpty()||s.startsWith("#"))continue;Matcher m=create.matcher(s);
    if(m.matches()){Obj o=new Obj();o.name=m.group(1);o.type=m.group(2).toLowerCase(Locale.ROOT);named.put(o.name,o);continue;}
    String low=s.toLowerCase(Locale.ROOT);
    if(low.startsWith("camera position")){float[] v=vector(s,vec);if(v!=null){camX=v[0];camY=v[1];camZ=v[2];}continue;}
