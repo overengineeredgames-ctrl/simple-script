@@ -1,3 +1,35 @@
+# SimpleScript v1.11 — D.3S Interaction 0.3
+
+D.3S preview now supports selecting and moving objects with touch, plus basic overlap detection for objects that enable colliders.
+
+```d3s
+world = create world
+camera position = (0, 3, 9)
+camera look at = (0, 0, 0)
+
+player = create cube
+player position = (0, 0, 0)
+player color = "blue"
+player collider = true
+
+crate = create cube
+crate position = (2, 0, 0)
+crate color = "orange"
+crate collider = true
+
+marker = create sphere
+marker position = (-3, 0, 0)
+marker color = "yellow"
+```
+
+- Tap an object in the preview to select it.
+- Drag a selected object to move it across the ground plane.
+- Drag empty space to orbit the camera.
+- `object collider = true` enables basic spherical overlap detection for that object. The preview displays the number of overlapping collider pairs.
+- This is editor-preview manipulation and overlap reporting, not yet a physics solver or collision event system.
+
+---
+
 # SimpleScript v1.10 — D.3S Runtime Upgrade
 
 D.3S now supports live animated objects, scene lighting controls, and textures sourced from images imported in the SimpleScript app.
