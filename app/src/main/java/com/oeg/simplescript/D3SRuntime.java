@@ -103,14 +103,14 @@ public class D3SRuntime extends View {
   try(InputStream in=getContext().getContentResolver().openInputStream(Uri.parse(uri))){Bitmap b=BitmapFactory.decodeStream(in);if(b!=null)textures.put(name,b);return b;}catch(Exception e){return null;}
  }
  void drawPoly(Canvas c,Obj o,float[][] pts,int shade){
-  Path path=new Path();float minX=Float.MAX_VALUE,minY=Float.MAX_VALUE,maxX=-Float.MAX_VALUE,maxY=-Float.MAX_VALUE;
-  for(int i=0;i<pts.length;i++){float[] w=world(o,pts[i][0],pts[i][1],pts[i][2]),q=project(w[0],w[1],w[2]);if(i==0)path.moveTo(q[0],q[1]);else path.lineTo(q[0],q[1]);minX=Math.min(minX,q[0]);maxX=Math.max(maxX,q[0]);minY=Math.min(minY,q[1]);maxY=Math.max(maxY,q[1]);}
-  path.close();Bitmap bmp=texture(o.texture);
+  Path path=new Path();float minX=Float.MAX_VALUE,minY=Float.MAX_VALUE,maxX=-Float.MAX_VALUE,maxY=-Float.MAX_VALUE;float[][] wp=new float[3][];
+  for(int i=0;i<pts.length;i++){float[] w=world(o,pts[i][0],pts[i][1],pts[i][2]),q=project(w[0],w[1],w[2]);if(i<3)wp[i]=w;if(i==0)path.moveTo(q[0],q[1]);else path.lineTo(q[0],q[1]);minX=Math.min(minX,q[0]);maxX=Math.max(maxX,q[0]);minY=Math.min(minY,q[1]);maxY=Math.max(maxY,q[1]);}
+  path.close();float ax=wp[1][0]-wp[0][0],ay=wp[1][1]-wp[0][1],az=wp[1][2]-wp[0][2],bx=wp[2][0]-wp[0][0],by=wp[2][1]-wp[0][1],bz=wp[2][2]-wp[0][2];float nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;float nl=(float)Math.sqrt(nx*nx+ny*ny+nz*nz),ll=(float)Math.sqrt(lightX*lightX+lightY*lightY+lightZ*lightZ);float diffuse=nl>0&&ll>0?Math.max(0,(nx*lightX+ny*lightY+nz*lightZ)/(nl*ll)):0;float finalShade=Math.max(0,Math.min(1,ambient+(1-ambient)*diffuse));Bitmap bmp=texture(o.texture);
   if(bmp!=null&&maxX>minX&&maxY>minY){
    p.setShader(new BitmapShader(bmp,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP));
    Matrix matrix=new Matrix();matrix.setScale((maxX-minX)/Math.max(1,bmp.getWidth()),(maxY-minY)/Math.max(1,bmp.getHeight()));matrix.postTranslate(minX,minY);p.getShader().setLocalMatrix(matrix);
    p.setColor(Color.WHITE);p.setStyle(Paint.Style.FILL);c.drawPath(path,p);p.setShader(null);
-  }else{p.setColor(litColor(color(o.color),shade/100f));p.setStyle(Paint.Style.FILL);c.drawPath(path,p);}
+  }else{p.setColor(litColor(color(o.color),finalShade));p.setStyle(Paint.Style.FILL);c.drawPath(path,p);}
   p.setColor(0x99000000);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f);c.drawPath(path,p);p.setStyle(Paint.Style.FILL);
  }
  void drawCube(Canvas c,Obj o){
