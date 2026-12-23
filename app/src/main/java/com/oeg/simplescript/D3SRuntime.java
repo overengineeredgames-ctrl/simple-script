@@ -13,7 +13,7 @@ import java.util.regex.*;
 public class D3SRuntime extends View {
  static class Obj {
   String name,type,color="#3988ff",texture="";
-  float x,y,z,rx,ry,rz,sx=1,sy=1,sz=1,spinX,spinY,spinZ;
+  float x,y,z,rx,ry,rz,sx=1,sy=1,sz=1,spinX,spinY,spinZ; boolean collider=false;
  }
  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
  final ArrayList<Obj> objects=new ArrayList<>();
@@ -21,7 +21,8 @@ public class D3SRuntime extends View {
  final Map<String,Bitmap> textures=new HashMap<>();
  float camX=0,camY=3,camZ=9,lookX=0,lookY=0,lookZ=0;
  float ambient=.35f,lightX=-.4f,lightY=-1f,lightZ=-.3f;
- String background="#101a2b",status="D.3S Runtime 0.2";
+ String background="#101a2b",status="D.3S Runtime 0.3";
+ int selected=-1,collisions=0; boolean draggingObject=false;
  float touchX,touchY,lastTouchX,lastTouchY;
  long lastFrame=SystemClock.uptimeMillis();
 
@@ -29,8 +30,24 @@ public class D3SRuntime extends View {
   super(c);imageUris=images==null?new HashMap<>():new HashMap<>(images);
   setLayerType(View.LAYER_TYPE_SOFTWARE,null);parse(source);
   setOnTouchListener((v,e)->{
-   if(e.getAction()==MotionEvent.ACTION_DOWN){touchX=e.getX();touchY=e.getY();lastTouchX=touchX;lastTouchY=touchY;return true;}
-   if(e.getAction()==MotionEvent.ACTION_MOVE){float dx=e.getX()-lastTouchX,dy=e.getY()-lastTouchY;lastTouchX=e.getX();lastTouchY=e.getY();camX-=dx*.025f;camY+=dy*.025f;camY=Math.max(-20,Math.min(20,camY));invalidate();return true;}
+   if(e.getAction()==MotionEvent.ACTION_DOWN){
+    touchX=e.getX();touchY=e.getY();lastTouchX=touchX;lastTouchY=touchY;
+    selected=pickObject(touchX,touchY);draggingObject=selected>=0;
+    status=selected>=0?"Selected: "+objects.get(selected).name:"D.3S Runtime 0.3";
+    invalidate();return true;
+   }
+   if(e.getAction()==MotionEvent.ACTION_MOVE){
+    float dx=e.getX()-lastTouchX,dy=e.getY()-lastTouchY;lastTouchX=e.getX();lastTouchY=e.getY();
+    if(draggingObject&&selected>=0){
+     Obj o=objects.get(selected);float depth=Math.max(2,project(o.x,o.y,o.z)[2]);float factor=depth/Math.max(1,Math.min(getWidth(),getHeight()))*2.2f;
+     o.x+=dx*factor;o.z+=dy*factor;
+     status="Moving: "+o.name;
+    }else{camX-=dx*.025f;camY+=dy*.025f;camY=Math.max(-20,Math.min(20,camY));}
+    invalidate();return true;
+   }
+   if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){
+    draggingObject=false;updateCollisions();invalidate();return true;
+   }
    return true;
   });
  }
@@ -57,9 +74,26 @@ public class D3SRuntime extends View {
    else if(prop.equals("spin")||prop.equals("rotation speed")){float[] v=vector(right,vec);if(v!=null){o.spinX=v[0];o.spinY=v[1];o.spinZ=v[2];}}
    else if(prop.equals("scale")){float[] v=vector(right,vec);if(v!=null){o.sx=v[0];o.sy=v[1];o.sz=v[2];}else try{o.sx=o.sy=o.sz=Float.parseFloat(right);}catch(Exception ignored){}}
    else if(prop.equals("color"))o.color=quoted(right);
-   else if(prop.equals("texture"))o.texture=quoted(right).toLowerCase(Locale.ROOT);
+   else if(prop.equals("texture"))o.texture=quoted(right).toLowerCase(Locale.ROOT);\n   else if(prop.equals("collider"))o.collider=right.equalsIgnoreCase("true")||right.equalsIgnoreCase("yes");
   }
   objects.addAll(named.values());
+ }
+ int pickObject(float x,float y){
+  int best=-1;float bestDist=Float.MAX_VALUE;
+  for(int i=0;i<objects.size();i++){Obj o=objects.get(i);float[] q=project(o.x,o.y,o.z);float dx=x-q[0],dy=y-q[1],d=dx*dx+dy*dy;float radius=Math.max(25,Math.max(o.sx,Math.max(o.sy,o.sz))*18);
+   if(d<radius*radius&&d<bestDist){best=i;bestDist=d;}
+  }return best;
+ }
+ void updateCollisions(){
+  collisions=0;
+  for(int i=0;i<objects.size();i++){Obj a=objects.get(i);if(!a.collider)continue;
+   for(int j=i+1;j<objects.size();j++){Obj b=objects.get(j);if(!b.collider)continue;
+    float dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z;
+    float ra=Math.max(Math.abs(a.sx),Math.max(Math.abs(a.sy),Math.abs(a.sz)));
+    float rb=Math.max(Math.abs(b.sx),Math.max(Math.abs(b.sy),Math.abs(b.sz)));
+    if(dx*dx+dy*dy+dz*dz<=(ra+rb)*(ra+rb))collisions++;
+   }
+  }
  }
  float numberAfterEquals(String s,float fallback){try{return Float.parseFloat(s.substring(s.indexOf('=')+1).trim());}catch(Exception e){return fallback;}}
  float[] vector(String s,Pattern pat){Matcher m=pat.matcher(s);if(!m.find())return null;try{return new float[]{Float.parseFloat(m.group(1)),Float.parseFloat(m.group(2)),Float.parseFloat(m.group(3))};}catch(Exception e){return null;}}
@@ -81,10 +115,10 @@ public class D3SRuntime extends View {
   c.drawColor(color(background));p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1);p.setColor(0x334b6688);
   for(int i=-10;i<=10;i++){line3(c,i,0,-10,i,0,10);line3(c,-10,0,i,10,0,i);}
   p.setStyle(Paint.Style.FILL);
-  for(Obj o:objects){if(o.type.equals("sphere"))drawSphere(c,o);else if(o.type.equals("plane"))drawPlane(c,o);else if(o.type.equals("cylinder"))drawCylinder(c,o);else drawCube(c,o);}
+  updateCollisions();\n  for(int i=0;i<objects.size();i++){Obj o=objects.get(i);if(o.type.equals("sphere"))drawSphere(c,o);else if(o.type.equals("plane"))drawPlane(c,o);else if(o.type.equals("cylinder"))drawCylinder(c,o);else drawCube(c,o);}\n  if(selected>=0&&selected<objects.size()){float[] q=project(objects.get(selected).x,objects.get(selected).y,objects.get(selected).z);p.setColor(Color.YELLOW);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawCircle(q[0],q[1],22,p);p.setStyle(Paint.Style.FILL);}
   p.setColor(Color.WHITE);p.setTextSize(13);p.setStyle(Paint.Style.FILL);
   c.drawText(status+"  ·  "+objects.size()+" objects",12,22,p);
-  c.drawText("Drag to orbit · animated objects update live",12,getHeight()-14,p);
+  c.drawText("Tap an object to select · drag object to move · drag empty space to orbit",12,getHeight()-14,p);\n  if(collisions>0)c.drawText("Collisions: "+collisions,12,42,p);
   if(animated)postInvalidateDelayed(16);
  }
  void line3(Canvas c,float ax,float ay,float az,float bx,float by,float bz){float[] a=project(ax,ay,az),b=project(bx,by,bz);p.setStyle(Paint.Style.STROKE);c.drawLine(a[0],a[1],b[0],b[1],p);}
