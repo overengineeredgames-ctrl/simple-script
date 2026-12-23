@@ -1,3 +1,47 @@
+# SimpleScript v1.10 — D.3S Runtime Upgrade
+
+D.3S now supports live animated objects, scene lighting controls, and textures sourced from images imported in the SimpleScript app.
+
+## D.3S 0.2 example
+
+```d3s
+world = create world
+
+world background = "#101a2b"
+light ambient = 0.35
+light direction = (-0.4, -1, -0.3)
+
+camera position = (0, 3, 9)
+camera look at = (0, 0, 0)
+
+cube = create cube
+cube position = (0, 0, 0)
+cube color = "#3988ff"
+cube spin = (0, 45, 0)
+
+sphere = create sphere
+sphere position = (3, 0, 0)
+sphere color = "red"
+sphere scale = 1.2
+
+floor = create plane
+floor position = (0, -2, 0)
+floor color = "green"
+```
+
+### New commands
+
+- `object spin = (x, y, z)` — continuous rotation in degrees per second.
+- `light ambient = 0.0..1.0` — ambient scene brightness.
+- `light direction = (x, y, z)` — directional-light orientation setting.
+- `object texture = "imageName"` — use an image imported through the app's IMAGE button as a texture. The name is the imported image name shown by the app.
+- Animated scenes redraw automatically while objects are spinning.
+- Drag inside the 3D preview to orbit the camera.
+
+D.3S preview currently uses the in-app Android software renderer. This is an early runtime, not yet a GPU-accelerated WebGL renderer; advanced mesh formats, shadow maps, physically based materials, and full texture UV controls are future work.
+
+---
+
 # SimpleScript v1.8 — Multi-File Projects
 
 The Android editor now supports project tabs for multiple named source files. Create as many `.ss` and `.d3s` files as needed, switch between tabs, long-press a tab to rename or close it, and export multi-file projects as ZIP packages. Importing a project ZIP restores its source files and selects the manifest's start file.
