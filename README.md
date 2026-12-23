@@ -1,4 +1,26 @@
-# SimpleScript v1.7 — Game Entities
+# SimpleScript v1.8 — Multi-File Projects
+
+The Android editor now supports project tabs for multiple named source files. Create as many `.ss` and `.d3s` files as needed, switch between tabs, long-press a tab to rename or close it, and export multi-file projects as ZIP packages. Importing a project ZIP restores its source files and selects the manifest's start file.
+
+- **New file:** choose SimpleScript (.ss) or D.3S (.d3s), then name it.
+- **Tabs:** switch between source files; edits are retained when switching tabs and before running/exporting.
+- **Rename/close:** long-press a tab. A project always keeps at least one source file.
+- **Single-file export:** one source file exports directly, preserving the existing workflow.
+- **Project export:** multiple source files prompt for a package name and export as `PackageName.zip`.
+- **Project import:** use OPEN → Import project ZIP. The ZIP contains the source files and a `Project.ssproject` manifest with the start-file name.
+- **D.3S status:** `.d3s` files can be created, edited, renamed, imported, and packaged. D.3S execution and the 3D renderer are not implemented in v1.8 yet.
+
+Example package layout:
+
+```text
+MyGame/
+├── Main.ss
+├── Player.ss
+├── World.d3s
+└── Project.ssproject
+```
+
+# SimpleScript v1.7 — Game Entities (historical release notes)
 
 SimpleScript now supports named game entities in addition to physics bodies. Entities are lightweight movable objects rendered as rectangles. They can be moved directly, given velocity, pushed with forces, stopped, and removed. Entity defaults are zero gravity and non-solid, making them useful for players, enemies, projectiles, and pickups without requiring physics behavior unless you enable it.
 
