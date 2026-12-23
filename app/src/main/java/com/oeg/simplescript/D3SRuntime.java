@@ -14,7 +14,7 @@ public class D3SRuntime extends View {
  static class Obj {
   String name,type,color="#3988ff",texture="";
   float x,y,z,rx,ry,rz,sx=1,sy=1,sz=1,spinX,spinY,spinZ;
-  float vx,vy,vz,mass=1,restitution=.35f; boolean collider=false,gravity=false;
+  float vx,vy,vz,mass=1,restitution=.35f; boolean collider=false,gravity=false,dynamic=false;
  }
  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
  final ArrayList<Obj> objects=new ArrayList<>();
@@ -77,8 +77,8 @@ public class D3SRuntime extends View {
    else if(prop.equals("color"))o.color=quoted(right);
    else if(prop.equals("texture"))o.texture=quoted(right).toLowerCase(Locale.ROOT);
    else if(prop.equals("collider"))o.collider=right.equalsIgnoreCase("true")||right.equalsIgnoreCase("yes");
-   else if(prop.equals("gravity")){o.gravity=right.equalsIgnoreCase("true")||right.equalsIgnoreCase("yes");if(o.gravity)o.collider=true;}
-   else if(prop.equals("velocity")){float[] v=vector(right,vec);if(v!=null){o.vx=v[0];o.vy=v[1];o.vz=v[2];}}
+   else if(prop.equals("gravity")){o.gravity=right.equalsIgnoreCase("true")||right.equalsIgnoreCase("yes");if(o.gravity){o.collider=true;o.dynamic=true;}}
+   else if(prop.equals("velocity")){float[] v=vector(right,vec);if(v!=null){o.vx=v[0];o.vy=v[1];o.vz=v[2];o.dynamic=true;}}
    else if(prop.equals("mass"))o.mass=Math.max(.01f,numberAfterEquals("="+right,1));
    else if(prop.equals("restitution")||prop.equals("bounce"))o.restitution=Math.max(0,Math.min(1,numberAfterEquals("="+right,.35f)));
   }
@@ -102,7 +102,7 @@ public class D3SRuntime extends View {
    for(int j=i+1;j<objects.size();j++){Obj b=objects.get(j);if(!b.collider||b.type.equals("plane"))continue;
     float dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,dist=(float)Math.sqrt(dx*dx+dy*dy+dz*dz),sum=bodyRadius(a)+bodyRadius(b);
     if(dist>=sum)continue;if(dist<.0001f){dx=.001f;dist=.001f;}float nx=dx/dist,ny=dy/dist,nz=dz/dist,overlap=sum-dist;
-    float ia=a.gravity?1f/a.mass:0f,ib=b.gravity?1f/b.mass:0f,total=ia+ib;if(total<=0)continue;
+    float ia=a.dynamic?1f/a.mass:0f,ib=b.dynamic?1f/b.mass:0f,total=ia+ib;if(total<=0)continue;
     a.x-=nx*overlap*(ia/total);a.y-=ny*overlap*(ia/total);a.z-=nz*overlap*(ia/total);
     b.x+=nx*overlap*(ib/total);b.y+=ny*overlap*(ib/total);b.z+=nz*overlap*(ib/total);
     float rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+(b.vz-a.vz)*nz;
